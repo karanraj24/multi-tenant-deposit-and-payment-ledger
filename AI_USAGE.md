@@ -2,22 +2,31 @@
 
 **Tool:** ChatGPT
 
-### 1. What I Asked AI to Do
-- Help configure Git/GitHub integration for my locally created .NET project.
-- Provide guidance on Git synchronization and branching.
-- Help troubleshoot the .NET SDK and MSBuild error in VS Code.
+## 1. What I Asked AI to Do
 
-### 2. What AI Got Wrong / What I Changed
-The local and GitHub repositories had unrelated Git histories. I resolved this using:
+- Help configure Git/GitHub, synchronize the local repository, and establish a feature-branch workflow.
+- Troubleshoot .NET SDK and MSBuild issues in VS Code on macOS.
+- Explain the layered architecture and help organize the initial solution structure.
+- Discuss the initial domain model, including Tenant, User, and Account entities.
+- Help configure EF Core with SQLite in-memory and establish database initialization.
+- Assist with creating sample tenant, user, and account seed data.
+- Explain implementation decisions and recommend an incremental development workflow.
 
-```bash
-git fetch origin
-git merge origin/main --allow-unrelated-histories
-```
+## 2. What AI Got Wrong / What I Changed
 
-### 3. How I Verified the Output
-- Verified the GitHub remote and synchronized files.
-- Checked `.gitignore` using `git check-ignore`.
-- Checked the .NET SDK version and MSBuild environment variables.
-- Successfully ran `dotnet build` and `dotnet test` (initial template tests).
+- The VS Code C# Dev Kit injected MSBuild environment variables that caused a runtime loading issue. AI helped identify the variables, and I tested unsetting them as a workaround.
+- During domain modeling, some properties and entities were initially considered too early. I reviewed the design and simplified the initial model, keeping only the properties required at this stage.
+- I chose to introduce additional entities and properties incrementally as new features require them.
 
+## 3. How I Verified the Output
+
+- Verified Git synchronization, branches, and repository structure.
+- Checked the .NET SDK version and resolved the MSBuild issue.
+- Successfully built the solution.
+- Ran the API and verified SQLite database and table creation.
+- Confirmed that two tenants, four users, and four accounts were seeded.
+- Reviewed the entity relationships, indexes, and generated database commands.
+
+## 4. Development Approach
+
+AI was used as a development assistant for explanations, troubleshooting, and implementation guidance. I reviewed the suggested changes, made design decisions, and verified the implementation through builds, application execution, and testing.

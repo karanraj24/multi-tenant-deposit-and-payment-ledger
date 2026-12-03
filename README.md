@@ -146,6 +146,50 @@ The implementation will address:
 
 Implementation details and verified security decisions will be documented as development progresses.
 
+Day 1 – December 3, 2026
+
+Completed Work
+
+1. Project Setup
+
+Created the .NET solution using a layered architecture (API, Application, Domain, Infrastructure).
+
+Created separate Unit Test and Integration Test projects.
+
+Configured project references and GitHub repository.
+
+Established a feature-branch and pull-request workflow.
+
+2. Database Setup
+
+Integrated Entity Framework Core with SQLite in-memory.
+
+Configured a shared-cache connection to keep the database alive during application execution.
+
+Created initial domain entities: Tenant, User, and Account.
+
+Added Fluent API configurations for relationships, constraints, and indexes.
+
+3. Database Initialization and Seeding
+
+Implemented database initialization during application startup.
+
+Seeded two sample tenants: Acme and Globex.
+
+Created Admin and Cashier users for each tenant.
+
+Added sample accounts for both tenants.
+
+Implemented PBKDF2 password hashing with individual salts for seeded users.
+
+4. Verification
+
+Successfully built and ran the API.
+
+Verified automatic database and table creation.
+
+Confirmed successful insertion of initial tenant, user, and account records.
+
 ## AI Assistance
 
 AI-assisted development is documented in [AI_USAGE.md](AI_USAGE.md), including tasks, corrections, and verification performed throughout the project.

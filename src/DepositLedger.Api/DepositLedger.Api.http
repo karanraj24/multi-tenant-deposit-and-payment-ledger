@@ -1,0 +1,6 @@
+@DepositLedger.Api_HostAddress = http://localhost:5031
+
+GET {{DepositLedger.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

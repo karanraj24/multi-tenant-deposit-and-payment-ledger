@@ -1,2 +1,151 @@
-# multi-tenant-deposit-and-payment-ledger
-Multi-tenant Deposit and Payment Ledger API built with ASP.NET Core Web API
+# Multi-Tenant Deposit and Payment Ledger API
+
+A secure, multi-tenant REST API built with ASP.NET Core and C# to manage customer accounts, deposits, payments, and inter-account transfers.
+
+The system is designed to support multiple organizations while ensuring tenant data isolation, transaction consistency, and reliable handling of concurrent requests.
+
+## Project Overview
+
+| Detail | Description |
+|---|---|
+| Project Type | ASP.NET Core Web API |
+| Framework | .NET 8 |
+| Architecture | Clean Architecture-inspired Modular Monolith |
+| Database | SQLite In-Memory |
+| ORM | Entity Framework Core |
+| Authentication | JWT + Refresh Tokens |
+| Testing | xUnit |
+
+## Project Status
+
+**Current milestone:** Initial project setup and GitHub synchronization.
+
+- [x] Create .NET solution and project structure
+- [x] Configure project references
+- [x] Initialize local Git repository
+- [x] Configure `.gitignore`
+- [x] Configure GitHub remote repository
+- [x] Fetch and merge the initial GitHub repository commit
+- [ ] Commit and push the initial application structure
+- [ ] Configure Entity Framework Core and SQLite in-memory database
+- [ ] Implement authentication and refresh token rotation
+- [ ] Implement role-based authorization
+- [ ] Implement centralized tenant isolation
+- [ ] Implement account management
+- [ ] Implement deposits and payments
+- [ ] Implement idempotency
+- [ ] Implement atomic account transfers
+- [ ] Implement optimistic concurrency handling
+- [ ] Add unit and integration tests
+- [ ] Complete security and documentation review
+
+## Architecture
+
+The solution follows a Clean Architecture-inspired structure to maintain separation of concerns.
+
+```text
+DepositLedger/
+├── src/
+│   ├── DepositLedger.Api/
+│   ├── DepositLedger.Application/
+│   ├── DepositLedger.Domain/
+│   └── DepositLedger.Infrastructure/
+├── tests/
+│   ├── DepositLedger.UnitTests/
+│   └── DepositLedger.IntegrationTests/
+├── docs/
+│   └── decisions/
+├── README.md
+├── AI_USAGE.md
+└── DepositLedger.sln
+```
+
+### Project Responsibilities
+
+- **API:** HTTP endpoints, middleware, authentication configuration, and dependency injection.
+- **Application:** Use cases, business workflows, validation, and application contracts.
+- **Domain:** Core entities, business rules, and domain logic.
+- **Infrastructure:** Entity Framework Core, database configuration, and persistence implementations.
+- **Unit Tests:** Domain and application logic testing.
+- **Integration Tests:** API, database, authentication, and tenant isolation testing.
+
+## Technology Stack
+
+- C#
+- ASP.NET Core Web API
+- .NET 8
+- Entity Framework Core
+- SQLite In-Memory Database
+- JWT Authentication and Refresh Tokens
+- xUnit
+- Swagger / OpenAPI
+
+## GitHub Repository
+
+Repository: https://github.com/karanraj24/multi-tenant-deposit-and-payment-ledger
+
+Development will follow an incremental Git workflow:
+
+- `main` will contain stable, integrated code.
+- Features will be developed using short-lived feature branches.
+- Changes will be reviewed and merged through pull requests.
+- Commits will follow Conventional Commits naming conventions.
+
+Example:
+
+```text
+feature/project-setup
+feature/auth
+feature/tenancy
+feature/accounts
+feature/ledger
+feature/transfers
+feature/concurrency
+```
+
+## Getting Started
+
+Prerequisites:
+
+- .NET 8 SDK or later
+- Visual Studio Code or another C# IDE
+- Git
+
+Build the solution:
+
+```bash
+dotnet build
+```
+
+Run the API:
+
+```bash
+dotnet run --project src/DepositLedger.Api
+```
+
+Run automated tests:
+
+```bash
+dotnet test
+```
+
+Detailed setup instructions and seeded test credentials will be added as the corresponding features are implemented.
+
+## Security and Engineering Considerations
+
+The implementation will address:
+
+- JWT validation and refresh token rotation.
+- Secure password hashing.
+- Role- and permission-based authorization.
+- Centralized tenant isolation.
+- Parameterized database queries.
+- Idempotent deposit and payment operations.
+- Atomic transfers and optimistic concurrency.
+- Centralized exception handling and structured logging.
+
+Implementation details and verified security decisions will be documented as development progresses.
+
+## AI Assistance
+
+AI-assisted development is documented in [AI_USAGE.md](AI_USAGE.md), including tasks, corrections, and verification performed throughout the project.

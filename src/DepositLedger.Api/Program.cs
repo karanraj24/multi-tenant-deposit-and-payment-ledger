@@ -13,6 +13,7 @@ using DepositLedger.Api.Services;
 using DepositLedger.Application.Common.Interfaces;
 using DepositLedger.Application.Accounts.Interfaces;
 using DepositLedger.Infrastructure.Services;
+using DepositLedger.Application.Transactions.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -115,6 +116,8 @@ builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<ITransactionService, TransactionService>();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 var app = builder.Build();
 

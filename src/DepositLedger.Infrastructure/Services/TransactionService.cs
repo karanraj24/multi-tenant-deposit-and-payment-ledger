@@ -76,12 +76,12 @@ public class TransactionService : ITransactionService
             .FirstOrDefaultAsync(
                 account => account.Id == request.AccountId,
                 cancellationToken);
-        var balanceBefore = account.Balance;
+                
         if (account is null)
         {
             return null;
         }
-
+        var balanceBefore = account.Balance;
         switch (request.Type)
         {
             case TransactionType.Deposit:

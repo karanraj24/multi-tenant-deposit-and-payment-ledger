@@ -5,6 +5,7 @@ using DepositLedger.Domain.Entities;
 using DepositLedger.Domain.Enums;
 using DepositLedger.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using DepositLedger.Application.Common.Exceptions;
 
 namespace DepositLedger.Infrastructure.Services;
 
@@ -98,7 +99,7 @@ public class TransactionService : ITransactionService
                 account.Balance -= request.Amount;
                 break;
         }
-
+        account.Version = Guid.NewGuid();
         var transaction = new LedgerTransaction
         {
             Id = Guid.NewGuid(),
@@ -116,7 +117,15 @@ public class TransactionService : ITransactionService
 
         _dbContext.Transactions.Add(transaction);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException(
+                "The account balance was modified by another transaction. Please refresh and try again.");
+        }
 
         return transaction;
     }

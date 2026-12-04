@@ -15,4 +15,6 @@ public class Account
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public Tenant Tenant { get; set; } = null!;
+
+    public Guid Version { get; set; } = Guid.NewGuid();
 }

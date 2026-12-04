@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DepositLedger.Domain\DepositLedger.Domain.csproj" />
     <ProjectReference Include="..\..\src\DepositLedger.Application\DepositLedger.Application.csproj" />
+    <ProjectReference Include="..\..\src\DepositLedger.Infrastructure\DepositLedger.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

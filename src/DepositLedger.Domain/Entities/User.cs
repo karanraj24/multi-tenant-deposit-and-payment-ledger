@@ -17,4 +17,8 @@ public class User
     public bool IsActive { get; set; } = true;
 
     public Tenant Tenant { get; set; } = null!;
+    
+    public int FailedLoginAttempts { get; set; }
+
+    public DateTime? LockoutUntil { get; set; }
 }

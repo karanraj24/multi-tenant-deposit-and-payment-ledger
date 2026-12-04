@@ -1,8 +1,7 @@
-
-using System.Security.Cryptography;
 using DepositLedger.Domain.Entities;
 using DepositLedger.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using DepositLedger.Infrastructure.Authentication;
 
 namespace DepositLedger.Infrastructure.Data.Initialization;
 
@@ -10,6 +9,7 @@ public static class DatabaseSeeder
 {
     public static async Task SeedAsync(AppDbContext context)
     {
+        var passwordHasher = new PasswordHasher();
         if (await context.Tenants.AnyAsync())
             return;
 
@@ -38,28 +38,28 @@ public static class DatabaseSeeder
             {
                 TenantId = acmeId,
                 Email = "admin@acme.test",
-                PasswordHash = HashPassword("AcmeAdmin!123"),
+                PasswordHash = passwordHasher.HashPassword("AcmeAdmin!123"),
                 Role = UserRole.Admin
             },
             new User
             {
                 TenantId = acmeId,
                 Email = "cashier@acme.test",
-                PasswordHash = HashPassword("AcmeCashier!123"),
+                PasswordHash = passwordHasher.HashPassword("AcmeCashier!123"),
                 Role = UserRole.Cashier
             },
             new User
             {
                 TenantId = globexId,
                 Email = "admin@globex.test",
-                PasswordHash = HashPassword("GlobexAdmin!123"),
+                PasswordHash = passwordHasher.HashPassword("GlobexAdmin!123"),
                 Role = UserRole.Admin
             },
             new User
             {
                 TenantId = globexId,
                 Email = "cashier@globex.test",
-                PasswordHash = HashPassword("GlobexCashier!123"),
+                PasswordHash = passwordHasher.HashPassword("GlobexCashier!123"),
                 Role = UserRole.Cashier
             }
         };
@@ -101,21 +101,5 @@ public static class DatabaseSeeder
         context.Accounts.AddRange(accounts);
 
         await context.SaveChangesAsync();
-    }
-
-    private static string HashPassword(string password)
-    {
-        const int iterations = 600_000;
-
-        var salt = RandomNumberGenerator.GetBytes(16);
-
-        var hash = Rfc2898DeriveBytes.Pbkdf2(
-            password,
-            salt,
-            iterations,
-            HashAlgorithmName.SHA256,
-            32);
-
-        return $"PBKDF2-SHA256${iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 }

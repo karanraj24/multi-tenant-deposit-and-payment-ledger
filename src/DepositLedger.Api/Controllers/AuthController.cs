@@ -1,0 +1,37 @@
+using DepositLedger.Application.Authentication.DTOs;
+using DepositLedger.Application.Authentication.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace DepositLedger.Api.Controllers;
+
+[ApiController]
+[Route("auth")]
+public class AuthController : ControllerBase
+{
+    private readonly IAuthenticationService _authenticationService;
+
+    public AuthController(IAuthenticationService authenticationService)
+    {
+        _authenticationService = authenticationService;
+    }
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _authenticationService.LoginAsync(
+            request,
+            cancellationToken);
+
+        if (response is null)
+        {
+            return Unauthorized(new
+            {
+                message = "Invalid email or password."
+            });
+        }
+
+        return Ok(response);
+    }
+}

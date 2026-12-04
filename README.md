@@ -146,7 +146,7 @@ The implementation will address:
 
 Implementation details and verified security decisions will be documented as development progresses.
 
-Day 1 – December 3, 2026
+### Day 1 – December 3, 2026
 
 Completed Work
 
@@ -189,6 +189,15 @@ Successfully built and ran the API.
 Verified automatic database and table creation.
 
 Confirmed successful insertion of initial tenant, user, and account records.
+
+### Day 2 – December 4, 2026
+
+- Implemented password hashing using PBKDF2.
+- Added login functionality and JWT access-token generation.
+- Added failed-login tracking and account lockout.
+- Added unit tests for password hashing.
+- Fixed Swagger UI compatibility by upgrading Swashbuckle to 7.3.0.
+- Verified Swagger UI displays the API documentation.
 
 ## AI Assistance
 

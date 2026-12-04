@@ -68,9 +68,10 @@ public class TransactionService : ITransactionService
                 "Transaction amount must be greater than zero.");
         }
 
-        if (!Enum.IsDefined(typeof(TransactionType), request.Type))
+        if (request.Type is not (TransactionType.Deposit or TransactionType.Payment))
         {
-            throw new ArgumentException("Invalid transaction type.");
+            throw new ArgumentException(
+                "Only Deposit and Payment are supported by this endpoint. Use the transfer endpoint for transfers.");
         }
         
         var account = await _dbContext.Accounts

@@ -1,5 +1,6 @@
 using DepositLedger.Application.Authentication.DTOs;
 using DepositLedger.Application.Authentication.Interfaces;
+using DepositLedger.Domain.Entities;
 using DepositLedger.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,21 +9,28 @@ namespace DepositLedger.Infrastructure.Authentication;
 public class AuthenticationService : IAuthenticationService
 {
     private const int MaxFailedAttempts = 5;
+
     private static readonly TimeSpan LockoutDuration =
         TimeSpan.FromMinutes(15);
+
+    private static readonly TimeSpan RefreshTokenDuration =
+        TimeSpan.FromDays(7);
 
     private readonly AppDbContext _context;
     private readonly IPasswordHasher _passwordHasher;
     private readonly JwtTokenGenerator _tokenGenerator;
+    private readonly RefreshTokenGenerator _refreshTokenGenerator;
 
     public AuthenticationService(
         AppDbContext context,
         IPasswordHasher passwordHasher,
-        JwtTokenGenerator tokenGenerator)
+        JwtTokenGenerator tokenGenerator,
+        RefreshTokenGenerator refreshTokenGenerator)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _tokenGenerator = tokenGenerator;
+        _refreshTokenGenerator = refreshTokenGenerator;
     }
 
     public async Task<LoginResponse?> LoginAsync(
@@ -64,14 +72,31 @@ public class AuthenticationService : IAuthenticationService
         user.FailedLoginAttempts = 0;
         user.LockoutUntil = null;
 
-        await _context.SaveChangesAsync(cancellationToken);
+        var (accessToken, accessTokenExpiry) =
+            _tokenGenerator.GenerateToken(user);
 
-        var (token, expiresAt) = _tokenGenerator.GenerateToken(user);
+        var refreshToken = _refreshTokenGenerator.GenerateToken();
+        var refreshTokenExpiry = DateTime.UtcNow.Add(RefreshTokenDuration);
+
+        var refreshTokenEntity = new RefreshToken
+        {
+            UserId = user.Id,
+            FamilyId = Guid.NewGuid(),
+            TokenHash = _refreshTokenGenerator.HashToken(refreshToken),
+            CreatedAtUtc = DateTime.UtcNow,
+            ExpiresAtUtc = refreshTokenExpiry
+        };
+
+        _context.RefreshTokens.Add(refreshTokenEntity);
+
+        await _context.SaveChangesAsync(cancellationToken);
 
         return new LoginResponse
         {
-            AccessToken = token,
-            ExpiresAtUtc = expiresAt
+            AccessToken = accessToken,
+            ExpiresAtUtc = accessTokenExpiry,
+            RefreshToken = refreshToken,
+            RefreshTokenExpiresAtUtc = refreshTokenExpiry
         };
     }
 }

@@ -106,6 +106,7 @@ builder.Services
 // Authentication services
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
 builder.Services.AddSingleton<JwtTokenGenerator>();
+builder.Services.AddSingleton<RefreshTokenGenerator>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 
 var app = builder.Build();

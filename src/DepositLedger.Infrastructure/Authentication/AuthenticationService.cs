@@ -3,6 +3,8 @@ using DepositLedger.Application.Authentication.Interfaces;
 using DepositLedger.Domain.Entities;
 using DepositLedger.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 
 namespace DepositLedger.Infrastructure.Authentication;
 
@@ -110,6 +112,11 @@ public class AuthenticationService : IAuthenticationService
         var tokenHash = _refreshTokenGenerator.HashToken(
             request.RefreshToken);
 
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
         var existingToken = await _context.RefreshTokens
             .Include(rt => rt.User)
             .SingleOrDefaultAsync(
@@ -124,16 +131,12 @@ public class AuthenticationService : IAuthenticationService
         // Detect reuse of an already consumed token.
         if (existingToken.RevokedAtUtc.HasValue)
         {
-            var tokenFamily = await _context.RefreshTokens
-                .Where(rt => rt.FamilyId == existingToken.FamilyId)
-                .ToListAsync(cancellationToken);
+            await RevokeTokenFamilyAsync(
+                existingToken.FamilyId,
+                now,
+                cancellationToken);
 
-            foreach (var token in tokenFamily)
-            {
-                token.RevokedAtUtc ??= now;
-            }
-
-            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return null;
         }
 
@@ -155,15 +158,39 @@ public class AuthenticationService : IAuthenticationService
             ExpiresAtUtc = newRefreshTokenExpiry
         };
 
+        // Atomically consume the existing token.
+        var affectedRows = await _context.RefreshTokens
+            .Where(rt =>
+                rt.Id == existingToken.Id &&
+                rt.RevokedAtUtc == null &&
+                rt.ExpiresAtUtc > now)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(rt => rt.RevokedAtUtc, now)
+                    .SetProperty(
+                        rt => rt.ReplacedByTokenId,
+                        replacement.Id),
+                cancellationToken);
+
+        // Another request may already have consumed this token.
+        if (affectedRows == 0)
+        {
+            await RevokeTokenFamilyAsync(
+                existingToken.FamilyId,
+                now,
+                cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+
         var (accessToken, accessTokenExpiry) =
             _tokenGenerator.GenerateToken(existingToken.User);
-
-        existingToken.RevokedAtUtc = now;
-        existingToken.ReplacedByTokenId = replacement.Id;
 
         _context.RefreshTokens.Add(replacement);
 
         await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new RefreshTokenResponse
         {
@@ -173,4 +200,19 @@ public class AuthenticationService : IAuthenticationService
             RefreshTokenExpiresAtUtc = newRefreshTokenExpiry
         };
     }   
+
+    private async Task RevokeTokenFamilyAsync(
+    Guid familyId,
+    DateTime now,
+    CancellationToken cancellationToken)
+    {
+        await _context.RefreshTokens
+            .Where(rt =>
+                rt.FamilyId == familyId &&
+                rt.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(rt => rt.RevokedAtUtc, now),
+                cancellationToken);
+    }
 }

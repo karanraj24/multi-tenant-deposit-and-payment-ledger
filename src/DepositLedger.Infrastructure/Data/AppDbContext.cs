@@ -24,6 +24,7 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<LedgerTransaction> Transactions => Set<LedgerTransaction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,5 +37,10 @@ public class AppDbContext : DbContext
             .HasQueryFilter(account =>
                 CurrentTenantId.HasValue &&
                 account.TenantId == CurrentTenantId.Value);
+
+        modelBuilder.Entity<LedgerTransaction>()
+            .HasQueryFilter(transaction =>
+                CurrentTenantId.HasValue &&
+                transaction.TenantId == CurrentTenantId.Value);
     }
 }

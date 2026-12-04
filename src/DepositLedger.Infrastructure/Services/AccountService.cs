@@ -4,6 +4,7 @@ using DepositLedger.Application.Common.Interfaces;
 using DepositLedger.Domain.Entities;
 using DepositLedger.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using DepositLedger.Application.Common.Exceptions;
 
 namespace DepositLedger.Infrastructure.Services;
 
@@ -90,10 +91,18 @@ public class AccountService : IAccountService
         {
             return null;
         }
-
+        account.Version = Guid.NewGuid();
         account.AccountHolderName = request.AccountHolderName;
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException(
+                "The account balance was modified by another transaction. Please refresh and try again.");
+        }
 
         return account;
     }

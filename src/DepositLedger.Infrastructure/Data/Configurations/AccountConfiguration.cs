@@ -22,6 +22,10 @@ public class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Property(a => a.Balance)
             .HasPrecision(18, 2);
 
+        builder.Property(account => account.Version)
+            .IsConcurrencyToken()
+            .IsRequired();
+
         builder.HasIndex(a => new { a.TenantId, a.AccountNumber })
             .IsUnique();
     }

@@ -2,6 +2,7 @@ using DepositLedger.Application.Transactions.DTOs;
 using DepositLedger.Application.Transactions.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using DepositLedger.Application.Common.Exceptions;
 
 namespace DepositLedger.Api.Controllers;
 
@@ -20,7 +21,7 @@ public class TransactionsController : ControllerBase
 
     [HttpGet]
     [HttpGet]
-public async Task<IActionResult> GetTransactions(
+    public async Task<IActionResult> GetTransactions(
     [FromQuery] Guid? accountId,
     CancellationToken cancellationToken)
     {
@@ -79,6 +80,13 @@ public async Task<IActionResult> GetTransactions(
                 transaction.BalanceAfter,
                 transaction.Description,
                 transaction.CreatedAt
+            });
+        }
+        catch (ConcurrencyConflictException exception)
+        {
+            return Conflict(new
+            {
+                Message = exception.Message
             });
         }
         catch (InvalidOperationException exception)

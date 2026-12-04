@@ -2,6 +2,7 @@ using DepositLedger.Application.Accounts.DTOs;
 using DepositLedger.Application.Accounts.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using DepositLedger.Application.Common.Exceptions;
 
 namespace DepositLedger.Api.Controllers;
 
@@ -95,13 +96,20 @@ public class AccountsController : ControllerBase
                     account.CreatedAt
                 });
         }
+        catch (ConcurrencyConflictException exception)
+        {
+            return Conflict(new
+            {
+                Message = exception.Message
+            });
+        }
         catch (UnauthorizedAccessException)
         {
             return Unauthorized();
         }
     }
     [HttpPut("{id:guid}")]
-[   Authorize(Policy = "RequireAdmin")]
+    [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> UpdateAccount(
     Guid id,
     [FromBody] UpdateAccountRequest request,

@@ -12,13 +12,16 @@ public class TransactionService : ITransactionService
 {
     private readonly AppDbContext _dbContext;
     private readonly ICurrentTenant _currentTenant;
+    private readonly ICurrentUser _currentUser;
 
     public TransactionService(
         AppDbContext dbContext,
-        ICurrentTenant currentTenant)
+        ICurrentTenant currentTenant,
+        ICurrentUser currentUser)
     {
         _dbContext = dbContext;
         _currentTenant = currentTenant;
+        _currentUser = currentUser;
     }
 
     public async Task<List<LedgerTransaction>> GetTransactionsAsync(
@@ -44,6 +47,13 @@ public class TransactionService : ITransactionService
         CancellationToken cancellationToken)
     {
         var tenantId = _currentTenant.TenantId;
+        var userId = _currentUser.UserId;
+
+        if (!userId.HasValue)
+        {
+            throw new UnauthorizedAccessException(
+                "Authenticated user could not be identified.");
+        }
 
         if (!tenantId.HasValue)
         {
@@ -61,12 +71,12 @@ public class TransactionService : ITransactionService
         {
             throw new ArgumentException("Invalid transaction type.");
         }
-
+        
         var account = await _dbContext.Accounts
             .FirstOrDefaultAsync(
                 account => account.Id == request.AccountId,
                 cancellationToken);
-
+        var balanceBefore = account.Balance;
         if (account is null)
         {
             return null;
@@ -93,9 +103,13 @@ public class TransactionService : ITransactionService
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
+            CreatedByUserId = userId.Value,
             AccountId = account.Id,
+            AccountHolderName = account.AccountHolderName,
             Type = request.Type,
             Amount = request.Amount,
+            BalanceBefore = balanceBefore,
+            BalanceAfter = account.Balance,
             Description = request.Description,
             CreatedAt = DateTime.UtcNow
         };

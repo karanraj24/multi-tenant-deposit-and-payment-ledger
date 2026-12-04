@@ -19,9 +19,10 @@ public class TransactionsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetTransactions(
-        [FromQuery] Guid? accountId,
-        CancellationToken cancellationToken)
+    [HttpGet]
+public async Task<IActionResult> GetTransactions(
+    [FromQuery] Guid? accountId,
+    CancellationToken cancellationToken)
     {
         var transactions = await _transactionService.GetTransactionsAsync(
             accountId,
@@ -31,8 +32,12 @@ public class TransactionsController : ControllerBase
         {
             transaction.Id,
             transaction.AccountId,
+            transaction.CreatedByUserId,
+            transaction.AccountHolderName,
             transaction.Type,
             transaction.Amount,
+            transaction.BalanceBefore,
+            transaction.BalanceAfter,
             transaction.Description,
             transaction.CreatedAt
         });
@@ -60,17 +65,21 @@ public class TransactionsController : ControllerBase
             }
 
             return CreatedAtAction(
-                nameof(CreateTransaction),
-                new { id = transaction.Id },
-                new
-                {
-                    transaction.Id,
-                    transaction.AccountId,
-                    transaction.Type,
-                    transaction.Amount,
-                    transaction.Description,
-                    transaction.CreatedAt
-                });
+            nameof(CreateTransaction),
+            new { id = transaction.Id },
+            new
+            {
+                transaction.Id,
+                transaction.AccountId,
+                transaction.CreatedByUserId,
+                transaction.AccountHolderName,
+                transaction.Type,
+                transaction.Amount,
+                transaction.BalanceBefore,
+                transaction.BalanceAfter,
+                transaction.Description,
+                transaction.CreatedAt
+            });
         }
         catch (InvalidOperationException exception)
         {

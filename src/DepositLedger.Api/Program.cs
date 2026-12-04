@@ -9,6 +9,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
+using DepositLedger.Api.Services;
+using DepositLedger.Application.Common.Interfaces;
+using DepositLedger.Application.Accounts.Interfaces;
+using DepositLedger.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -108,6 +112,9 @@ builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
 builder.Services.AddSingleton<JwtTokenGenerator>();
 builder.Services.AddSingleton<RefreshTokenGenerator>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentTenant, CurrentTenant>();
+builder.Services.AddScoped<IAccountService, AccountService>();
 
 var app = builder.Build();
 

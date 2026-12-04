@@ -46,21 +46,4 @@ public class TestAuthController : ControllerBase
         return Ok("Transaction access granted.");
     }
 
-    [Authorize]
-    [HttpGet("accounts")]
-    public async Task<IActionResult> GetAccounts(
-        CancellationToken cancellationToken)
-    {
-        var accounts = await _dbContext.Accounts
-            .Select(account => new
-            {
-                account.Id,
-                account.AccountNumber,
-                account.AccountHolderName,
-                account.Balance
-            })
-            .ToListAsync(cancellationToken);
-
-        return Ok(accounts);
-    }
 }

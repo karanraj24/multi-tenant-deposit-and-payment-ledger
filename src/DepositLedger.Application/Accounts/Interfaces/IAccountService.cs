@@ -5,6 +5,12 @@ namespace DepositLedger.Application.Accounts.Interfaces;
 
 public interface IAccountService
 {
+    Task<List<Account>> GetAccountsAsync(
+        CancellationToken cancellationToken);
+
+    Task<Account?> GetAccountByIdAsync(
+        Guid accountId,
+        CancellationToken cancellationToken);
     Task<Account?> CreateAccountAsync(
         CreateAccountRequest request,
         CancellationToken cancellationToken);

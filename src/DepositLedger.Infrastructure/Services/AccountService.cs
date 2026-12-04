@@ -20,6 +20,23 @@ public class AccountService : IAccountService
         _currentTenant = currentTenant;
     }
 
+    public async Task<List<Account>> GetAccountsAsync(
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Accounts
+            .OrderBy(account => account.AccountNumber)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Account?> GetAccountByIdAsync(
+    Guid accountId,
+    CancellationToken cancellationToken)
+    {
+        return await _dbContext.Accounts
+            .FirstOrDefaultAsync(
+                account => account.Id == accountId,
+                cancellationToken);
+    }
     public async Task<Account?> CreateAccountAsync(
         CreateAccountRequest request,
         CancellationToken cancellationToken)

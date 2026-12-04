@@ -16,6 +16,52 @@ public class AccountsController : ControllerBase
     {
         _accountService = accountService;
     }
+    [HttpGet]
+    [Authorize(Policy = "CanCreateTransactions")]
+    public async Task<IActionResult> GetAccounts(
+        CancellationToken cancellationToken)
+    {
+        var accounts = await _accountService.GetAccountsAsync(
+            cancellationToken);
+
+        var response = accounts.Select(account => new
+        {
+            account.Id,
+            account.AccountNumber,
+            account.AccountHolderName,
+            account.Balance,
+            account.CreatedAt
+        });
+
+        return Ok(response);
+    }
+    [HttpGet("{id:guid}")]
+    [Authorize(Policy = "CanCreateTransactions")]
+    public async Task<IActionResult> GetAccountById(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var account = await _accountService.GetAccountByIdAsync(
+            id,
+            cancellationToken);
+
+        if (account is null)
+        {
+            return NotFound(new
+            {
+                Message = "Account not found."
+            });
+        }
+
+        return Ok(new
+        {
+            account.Id,
+            account.AccountNumber,
+            account.AccountHolderName,
+            account.Balance,
+            account.CreatedAt
+        });
+    }
 
     [HttpPost]
     [Authorize(Policy = "RequireAdmin")]

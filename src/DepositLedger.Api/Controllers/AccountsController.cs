@@ -54,4 +54,33 @@ public class AccountsController : ControllerBase
             return Unauthorized();
         }
     }
+    [HttpPut("{id:guid}")]
+[   Authorize(Policy = "RequireAdmin")]
+    public async Task<IActionResult> UpdateAccount(
+    Guid id,
+    [FromBody] UpdateAccountRequest request,
+    CancellationToken cancellationToken)
+    {
+        var account = await _accountService.UpdateAccountAsync(
+            id,
+            request,
+            cancellationToken);
+
+        if (account is null)
+        {
+            return NotFound(new
+            {
+                Message = "Account not found."
+            });
+        }
+
+        return Ok(new
+        {
+            account.Id,
+            account.AccountNumber,
+            account.AccountHolderName,
+            account.Balance,
+            account.CreatedAt
+        });
+    }
 }

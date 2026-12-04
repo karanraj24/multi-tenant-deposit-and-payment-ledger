@@ -8,4 +8,9 @@ public interface IAccountService
     Task<Account?> CreateAccountAsync(
         CreateAccountRequest request,
         CancellationToken cancellationToken);
+
+    Task<Account?> UpdateAccountAsync(
+        Guid accountId,
+        UpdateAccountRequest request,
+        CancellationToken cancellationToken);
 }

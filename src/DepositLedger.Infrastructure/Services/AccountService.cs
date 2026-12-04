@@ -58,4 +58,26 @@ public class AccountService : IAccountService
 
         return account;
     }
+
+    public async Task<Account?> UpdateAccountAsync(
+    Guid accountId,
+    UpdateAccountRequest request,
+    CancellationToken cancellationToken)
+    {
+        var account = await _dbContext.Accounts
+            .FirstOrDefaultAsync(
+                account => account.Id == accountId,
+                cancellationToken);
+
+        if (account is null)
+        {
+            return null;
+        }
+
+        account.AccountHolderName = request.AccountHolderName;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return account;
+    }
 }

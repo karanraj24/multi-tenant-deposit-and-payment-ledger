@@ -201,7 +201,13 @@ Confirmed successful insertion of initial tenant, user, and account records.
 - Added unit tests for password hashing.
 - Fixed Swagger UI compatibility by upgrading Swashbuckle to 7.3.0.
 - Configured Swagger Bearer authentication support and verified authentication and authorization endpoints.
-
+- Implemented Deposit and Payment transactions with automatic account balance updates.
+- Added validation for positive amounts and insufficient account balances.
+- Implemented transaction history with optional account filtering.
+- Added tenant-level transaction isolation.
+- Recorded account holder name, performing user ID, and balance before/after each transaction.
+- Restricted transaction endpoints to Admin and Cashier roles.
+- Verified transaction creation, balance updates, history retrieval, and tenant isolation.
 
 ## AI Assistance
 

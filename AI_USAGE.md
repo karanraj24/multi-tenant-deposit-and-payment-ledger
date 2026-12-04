@@ -16,6 +16,10 @@
 - Guide JWT authentication, password hashing, and role-based authorization.
 - Implement refresh-token rotation, reuse detection, account lockout, and logout.
 - Troubleshoot authentication and Swagger configuration.
+- Explain the implementation of Deposit and Payment transactions.
+- Help troubleshoot transaction processing and account balance updates.
+- Explain transaction history, tenant isolation, and audit fields.
+- Assist with EF Core configuration and API response handling.
 
 ## 2. What AI Got Wrong / What I Changed
 
@@ -24,6 +28,9 @@
 - I chose to introduce additional entities and properties incrementally as new features require them.
 - Initial Swagger troubleshooting focused on configuration, but the actual compatibility issue was resolved by upgrading Swashbuckle.AspNetCore from 6.9.0 to 7.3.0.
 - Reviewed and refined the refresh-token concurrency approach using atomic database updates.
+- Reviewed and corrected compilation issues in transaction API responses.
+- Fixed dependency injection and nullable-reference issues.
+- Reviewed the suggested implementation and adjusted it to fit the existing project structure.
 
 ## 3. How I Verified the Output
 
@@ -37,6 +44,10 @@
 - Verified the login endpoint documentation and confirmed Swagger UI successfully displays the OpenAPI document.
 - Tested login, authorization, refresh-token rotation, and token reuse rejection.
 - Successfully built the solution and ran password-hashing unit tests.
+- Built and tested the transaction functionality.
+- Verified deposits, payments, and account balance updates.
+- Tested insufficient-balance validation and transaction history.
+- Verified tenant isolation and Admin/Cashier authorization.
 
 ## 4. Development Approach
 

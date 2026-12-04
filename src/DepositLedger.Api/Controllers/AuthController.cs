@@ -53,4 +53,27 @@ public class AuthController : ControllerBase
 
         return Ok(response);
     }
+
+    [HttpPost("logout")]
+public async Task<IActionResult> Logout(
+    [FromBody] RefreshTokenRequest request,
+    CancellationToken cancellationToken)
+    {
+        var success = await _authenticationService.LogoutAsync(
+            request,
+            cancellationToken);
+
+        if (!success)
+        {
+            return Unauthorized(new
+            {
+                message = "Invalid refresh token."
+            });
+        }
+
+        return Ok(new
+        {
+            message = "Logged out successfully."
+        });
+    }
 }

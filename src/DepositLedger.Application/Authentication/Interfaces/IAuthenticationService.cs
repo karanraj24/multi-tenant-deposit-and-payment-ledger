@@ -11,4 +11,8 @@ public interface IAuthenticationService
     Task<RefreshTokenResponse?> RefreshAsync(
     RefreshTokenRequest request,
     CancellationToken cancellationToken = default);
+
+    Task<bool> LogoutAsync(
+    RefreshTokenRequest request,
+    CancellationToken cancellationToken = default);
 }

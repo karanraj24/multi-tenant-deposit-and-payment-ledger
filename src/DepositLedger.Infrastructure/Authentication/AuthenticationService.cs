@@ -215,4 +215,32 @@ public class AuthenticationService : IAuthenticationService
                     .SetProperty(rt => rt.RevokedAtUtc, now),
                 cancellationToken);
     }
+
+    public async Task<bool> LogoutAsync(
+    RefreshTokenRequest request,
+    CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return false;
+
+        var tokenHash = _refreshTokenGenerator.HashToken(
+            request.RefreshToken);
+
+        var token = await _context.RefreshTokens
+            .SingleOrDefaultAsync(
+                rt => rt.TokenHash == tokenHash,
+                cancellationToken);
+
+        if (token is null)
+            return false;
+
+        if (token.RevokedAtUtc is null)
+        {
+            token.RevokedAtUtc = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        return true;
+    }
 }

@@ -21,6 +21,24 @@ public class TransactionService : ITransactionService
         _currentTenant = currentTenant;
     }
 
+    public async Task<List<LedgerTransaction>> GetTransactionsAsync(
+        Guid? accountId,
+        CancellationToken cancellationToken)
+    {
+        var query = _dbContext.Transactions
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (accountId.HasValue)
+        {
+            query = query.Where(
+                transaction => transaction.AccountId == accountId.Value);
+        }
+
+        return await query
+            .OrderByDescending(transaction => transaction.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
     public async Task<LedgerTransaction?> CreateTransactionAsync(
         CreateTransactionRequest request,
         CancellationToken cancellationToken)

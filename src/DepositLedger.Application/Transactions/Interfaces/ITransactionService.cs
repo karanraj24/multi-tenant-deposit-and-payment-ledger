@@ -5,6 +5,9 @@ namespace DepositLedger.Application.Transactions.Interfaces;
 
 public interface ITransactionService
 {
+    Task<List<LedgerTransaction>> GetTransactionsAsync(
+        Guid? accountId,
+        CancellationToken cancellationToken);
     Task<LedgerTransaction?> CreateTransactionAsync(
         CreateTransactionRequest request,
         CancellationToken cancellationToken);

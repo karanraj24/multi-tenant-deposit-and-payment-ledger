@@ -41,7 +41,14 @@ builder.Services.AddSwaggerGen(options =>
         }
     });
 });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("RequireAdmin", policy =>
+        policy.RequireRole("Admin"));
+
+    options.AddPolicy("CanCreateTransactions", policy =>
+        policy.RequireRole("Admin", "Cashier"));
+});
 
 // SQLite in-memory database
 var connectionString = builder.Configuration

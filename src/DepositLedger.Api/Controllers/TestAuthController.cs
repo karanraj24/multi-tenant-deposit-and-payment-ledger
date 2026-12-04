@@ -22,4 +22,18 @@ public class TestAuthController : ControllerBase
             Role = User.FindFirstValue(ClaimTypes.Role)
         });
     }
+    
+    [Authorize(Policy = "RequireAdmin")]
+    [HttpGet("admin")]
+    public IActionResult AdminOnly()
+    {
+        return Ok("Admin access granted.");
+    }
+
+    [Authorize(Policy = "CanCreateTransactions")]
+    [HttpGet("transactions")]
+    public IActionResult TransactionAccess()
+    {
+        return Ok("Transaction access granted.");
+    }
 }

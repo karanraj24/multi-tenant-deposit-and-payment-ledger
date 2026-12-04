@@ -192,12 +192,16 @@ Confirmed successful insertion of initial tenant, user, and account records.
 
 ### Day 2 – December 4, 2026
 
-- Implemented password hashing using PBKDF2.
-- Added login functionality and JWT access-token generation.
-- Added failed-login tracking and account lockout.
+- Implemented secure password hashing using PBKDF2 with unique salts.
+- Added login functionality with JWT access-token generation and validation.
+- Implemented failed-login tracking and temporary account lockout.
+- Added role-based authorization for Admin and Cashier roles.
+- Implemented refresh-token generation, hashing, rotation, and reuse detection.
+- Added token-family revocation and logout functionality.
 - Added unit tests for password hashing.
 - Fixed Swagger UI compatibility by upgrading Swashbuckle to 7.3.0.
-- Verified Swagger UI displays the API documentation.
+- Configured Swagger Bearer authentication support and verified authentication and authorization endpoints.
+
 
 ## AI Assistance
 

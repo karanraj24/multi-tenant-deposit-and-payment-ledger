@@ -13,6 +13,9 @@
 - Explain authentication concepts and guide the implementation of password hashing,     login, and JWT generation.
 - Troubleshoot Swagger UI compatibility with OpenAPI 3.0.4.
 - Explain implementation decisions and recommend an incremental development workflow.
+- Guide JWT authentication, password hashing, and role-based authorization.
+- Implement refresh-token rotation, reuse detection, account lockout, and logout.
+- Troubleshoot authentication and Swagger configuration.
 
 ## 2. What AI Got Wrong / What I Changed
 
@@ -20,6 +23,7 @@
 - During domain modeling, some properties and entities were initially considered too early. I reviewed the design and simplified the initial model, keeping only the properties required at this stage.
 - I chose to introduce additional entities and properties incrementally as new features require them.
 - Initial Swagger troubleshooting focused on configuration, but the actual compatibility issue was resolved by upgrading Swashbuckle.AspNetCore from 6.9.0 to 7.3.0.
+- Reviewed and refined the refresh-token concurrency approach using atomic database updates.
 
 ## 3. How I Verified the Output
 
@@ -31,6 +35,8 @@
 - Reviewed the entity relationships, indexes, and generated database commands.
 - Tested password hashing through unit tests.
 - Verified the login endpoint documentation and confirmed Swagger UI successfully displays the OpenAPI document.
+- Tested login, authorization, refresh-token rotation, and token reuse rejection.
+- Successfully built the solution and ran password-hashing unit tests.
 
 ## 4. Development Approach
 

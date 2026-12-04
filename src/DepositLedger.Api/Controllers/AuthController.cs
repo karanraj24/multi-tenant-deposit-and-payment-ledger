@@ -34,4 +34,23 @@ public class AuthController : ControllerBase
 
         return Ok(response);
     }
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(
+    [FromBody] RefreshTokenRequest request,
+    CancellationToken cancellationToken)
+    {
+        var response = await _authenticationService.RefreshAsync(
+            request,
+            cancellationToken);
+
+        if (response is null)
+        {
+            return Unauthorized(new
+            {
+                message = "Invalid or expired refresh token."
+            });
+        }
+
+        return Ok(response);
+    }
 }

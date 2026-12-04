@@ -99,4 +99,78 @@ public class AuthenticationService : IAuthenticationService
             RefreshTokenExpiresAtUtc = refreshTokenExpiry
         };
     }
+
+    public async Task<RefreshTokenResponse?> RefreshAsync(
+    RefreshTokenRequest request,
+    CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return null;
+
+        var tokenHash = _refreshTokenGenerator.HashToken(
+            request.RefreshToken);
+
+        var existingToken = await _context.RefreshTokens
+            .Include(rt => rt.User)
+            .SingleOrDefaultAsync(
+                rt => rt.TokenHash == tokenHash,
+                cancellationToken);
+
+        if (existingToken is null)
+            return null;
+
+        var now = DateTime.UtcNow;
+
+        // Detect reuse of an already consumed token.
+        if (existingToken.RevokedAtUtc.HasValue)
+        {
+            var tokenFamily = await _context.RefreshTokens
+                .Where(rt => rt.FamilyId == existingToken.FamilyId)
+                .ToListAsync(cancellationToken);
+
+            foreach (var token in tokenFamily)
+            {
+                token.RevokedAtUtc ??= now;
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return null;
+        }
+
+        if (existingToken.ExpiresAtUtc <= now ||
+            !existingToken.User.IsActive)
+        {
+            return null;
+        }
+
+        var newRefreshToken = _refreshTokenGenerator.GenerateToken();
+        var newRefreshTokenExpiry = now.AddDays(7);
+
+        var replacement = new RefreshToken
+        {
+            UserId = existingToken.UserId,
+            FamilyId = existingToken.FamilyId,
+            TokenHash = _refreshTokenGenerator.HashToken(newRefreshToken),
+            CreatedAtUtc = now,
+            ExpiresAtUtc = newRefreshTokenExpiry
+        };
+
+        var (accessToken, accessTokenExpiry) =
+            _tokenGenerator.GenerateToken(existingToken.User);
+
+        existingToken.RevokedAtUtc = now;
+        existingToken.ReplacedByTokenId = replacement.Id;
+
+        _context.RefreshTokens.Add(replacement);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return new RefreshTokenResponse
+        {
+            AccessToken = accessToken,
+            ExpiresAtUtc = accessTokenExpiry,
+            RefreshToken = newRefreshToken,
+            RefreshTokenExpiresAtUtc = newRefreshTokenExpiry
+        };
+    }   
 }

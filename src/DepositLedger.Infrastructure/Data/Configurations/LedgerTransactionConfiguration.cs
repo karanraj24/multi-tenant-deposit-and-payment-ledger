@@ -60,7 +60,8 @@ public class LedgerTransactionConfiguration
             transaction.TenantId,
             transaction.AccountId,
             transaction.CreatedAt,
-            transaction.CreatedByUserId
+            transaction.CreatedByUserId,
+            transaction.TransferId
         });
     }
 }

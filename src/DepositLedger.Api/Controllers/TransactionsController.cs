@@ -108,4 +108,46 @@ public class TransactionsController : ControllerBase
             });
         }
     }
+
+    [HttpPost("transfer")]
+    public async Task<IActionResult> Transfer(
+        [FromBody] TransferTransactionRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _transactionService.TransferAsync(
+                request,
+                cancellationToken);
+
+            if (!result)
+            {
+                return NotFound(new
+                {
+                    Message = "Source or destination account was not found."
+                });
+            }
+
+            return Ok(new
+            {
+                Message = "Transfer completed successfully."
+            });
+        }
+        catch (ConcurrencyConflictException exception)
+        {
+            return Conflict(new { Message = exception.Message });
+        }
+        catch (InvalidOperationException exception)
+        {
+            return BadRequest(new { Message = exception.Message });
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            return Unauthorized(new { Message = exception.Message });
+        }
+        catch (ArgumentException exception)
+        {
+            return BadRequest(new { Message = exception.Message });
+        }
+    }
 }

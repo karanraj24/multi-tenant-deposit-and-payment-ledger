@@ -24,4 +24,5 @@ public class LedgerTransaction
 
     public Guid CreatedByUserId { get; set; }
     public User CreatedByUser { get; set; } = null!;
+    public Guid? TransferId { get; set; }
 }

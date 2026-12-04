@@ -11,4 +11,8 @@ public interface ITransactionService
     Task<LedgerTransaction?> CreateTransactionAsync(
         CreateTransactionRequest request,
         CancellationToken cancellationToken);
+
+    Task<bool> TransferAsync(
+        TransferTransactionRequest request,
+        CancellationToken cancellationToken);
 }

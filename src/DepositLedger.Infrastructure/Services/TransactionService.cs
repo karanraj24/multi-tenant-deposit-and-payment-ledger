@@ -129,4 +129,115 @@ public class TransactionService : ITransactionService
 
         return transaction;
     }
+
+    public async Task<bool> TransferAsync(
+    TransferTransactionRequest request,
+    CancellationToken cancellationToken)
+    {
+        var tenantId = _currentTenant.TenantId
+            ?? throw new UnauthorizedAccessException("Tenant not found.");
+
+        var userId = _currentUser.UserId
+            ?? throw new UnauthorizedAccessException("User not found.");
+
+        if (request.SourceAccountId == Guid.Empty ||
+            request.DestinationAccountId == Guid.Empty)
+        {
+            throw new ArgumentException("Both account IDs are required.");
+        }
+
+        if (request.SourceAccountId == request.DestinationAccountId)
+        {
+            throw new ArgumentException(
+                "Source and destination accounts must be different.");
+        }
+
+        if (request.Amount <= 0)
+        {
+            throw new ArgumentException("Transfer amount must be greater than zero.");
+        }
+
+        await using var dbTransaction =
+            await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var sourceAccount = await _dbContext.Accounts
+            .FirstOrDefaultAsync(
+                account => account.Id == request.SourceAccountId,
+                cancellationToken);
+
+        var destinationAccount = await _dbContext.Accounts
+            .FirstOrDefaultAsync(
+                account => account.Id == request.DestinationAccountId,
+                cancellationToken);
+
+        if (sourceAccount is null || destinationAccount is null)
+        {
+            return false;
+        }
+
+        if (sourceAccount.Balance < request.Amount)
+        {
+            throw new InvalidOperationException(
+                "Insufficient account balance.");
+        }
+
+        var sourceBalanceBefore = sourceAccount.Balance;
+        var destinationBalanceBefore = destinationAccount.Balance;
+
+        sourceAccount.Balance -= request.Amount;
+        destinationAccount.Balance += request.Amount;
+
+        sourceAccount.Version = Guid.NewGuid();
+        destinationAccount.Version = Guid.NewGuid();
+
+        var transferId = Guid.NewGuid();
+        var createdAt = DateTime.UtcNow;
+
+        var transferOut = new LedgerTransaction
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            AccountId = sourceAccount.Id,
+            TransferId = transferId,
+            CreatedByUserId = userId,
+            AccountHolderName = sourceAccount.AccountHolderName,
+            Type = TransactionType.TransferOut,
+            Amount = request.Amount,
+            BalanceBefore = sourceBalanceBefore,
+            BalanceAfter = sourceAccount.Balance,
+            Description = request.Description,
+            CreatedAt = createdAt
+        };
+
+        var transferIn = new LedgerTransaction
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            AccountId = destinationAccount.Id,
+            TransferId = transferId,
+            CreatedByUserId = userId,
+            AccountHolderName = destinationAccount.AccountHolderName,
+            Type = TransactionType.TransferIn,
+            Amount = request.Amount,
+            BalanceBefore = destinationBalanceBefore,
+            BalanceAfter = destinationAccount.Balance,
+            Description = request.Description,
+            CreatedAt = createdAt
+        };
+
+        _dbContext.Transactions.AddRange(transferOut, transferIn);
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await dbTransaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException(
+                "One of the accounts was modified by another transaction. Refresh and try again.");
+        }
+
+        return true;
+    }
 }

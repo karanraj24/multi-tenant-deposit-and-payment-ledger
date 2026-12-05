@@ -72,7 +72,8 @@ public sealed class SqliteTestDatabase : IAsyncDisposable
         return new TransactionService(
             dbContext,
             new TestCurrentTenant { TenantId = TenantId },
-            new TestCurrentUser { UserId = UserId });
+            new TestCurrentUser { UserId = UserId },
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<TransactionService>.Instance);
     }
 
     public async Task<Account> CreateAccountAsync(

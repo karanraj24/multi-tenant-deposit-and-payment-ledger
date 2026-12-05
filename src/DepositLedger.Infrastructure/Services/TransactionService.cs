@@ -6,6 +6,7 @@ using DepositLedger.Domain.Enums;
 using DepositLedger.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using DepositLedger.Application.Common.Exceptions;
+using Microsoft.Extensions.Logging;
 
 namespace DepositLedger.Infrastructure.Services;
 
@@ -14,15 +15,18 @@ public class TransactionService : ITransactionService
     private readonly AppDbContext _dbContext;
     private readonly ICurrentTenant _currentTenant;
     private readonly ICurrentUser _currentUser;
+    private readonly ILogger<TransactionService> _logger;
 
     public TransactionService(
         AppDbContext dbContext,
         ICurrentTenant currentTenant,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        ILogger<TransactionService> logger)
     {
         _dbContext = dbContext;
         _currentTenant = currentTenant;
         _currentUser = currentUser;
+        _logger = logger;
     }
 
     public async Task<List<LedgerTransaction>> GetTransactionsAsync(
@@ -121,9 +125,23 @@ public class TransactionService : ITransactionService
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Transaction {TransactionId} of type {TransactionType} completed for account {AccountId} in tenant {TenantId} by user {UserId}.",
+                transaction.Id,
+                transaction.Type,
+                account.Id,
+                tenantId.Value,
+                userId.Value);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
+            _logger.LogWarning(
+                exception,
+                "Concurrency conflict while processing transaction for account {AccountId} in tenant {TenantId}.",
+                account.Id,
+                tenantId.Value);
+
             throw new ConcurrencyConflictException(
                 "The account balance was modified by another transaction. Please refresh and try again.");
         }
@@ -232,9 +250,23 @@ public class TransactionService : ITransactionService
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
             await dbTransaction.CommitAsync(cancellationToken);
+
+            _logger.LogInformation(
+            "Transfer {TransferId} completed from account {SourceAccountId} to account {DestinationAccountId} in tenant {TenantId} by user {UserId}.",
+                transferId,
+                sourceAccount.Id,
+                destinationAccount.Id,
+                tenantId,
+                userId);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
+            _logger.LogWarning(
+                exception,
+                "Concurrency conflict during transfer from account {SourceAccountId} to account {DestinationAccountId} in tenant {TenantId}.",
+                request.SourceAccountId,
+                request.DestinationAccountId,
+                tenantId);
             throw new ConcurrencyConflictException(
                 "One of the accounts was modified by another transaction. Refresh and try again.");
         }

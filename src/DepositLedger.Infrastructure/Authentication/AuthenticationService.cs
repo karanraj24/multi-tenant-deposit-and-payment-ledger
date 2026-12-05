@@ -5,6 +5,7 @@ using DepositLedger.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Data;
+using Microsoft.Extensions.Logging;
 
 namespace DepositLedger.Infrastructure.Authentication;
 
@@ -22,17 +23,20 @@ public class AuthenticationService : IAuthenticationService
     private readonly IPasswordHasher _passwordHasher;
     private readonly JwtTokenGenerator _tokenGenerator;
     private readonly RefreshTokenGenerator _refreshTokenGenerator;
+    private readonly ILogger<AuthenticationService> _logger;
 
     public AuthenticationService(
         AppDbContext context,
         IPasswordHasher passwordHasher,
         JwtTokenGenerator tokenGenerator,
-        RefreshTokenGenerator refreshTokenGenerator)
+        RefreshTokenGenerator refreshTokenGenerator,
+        ILogger<AuthenticationService> logger)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _tokenGenerator = tokenGenerator;
         _refreshTokenGenerator = refreshTokenGenerator;
+        _logger = logger;
     }
 
     public async Task<LoginResponse?> LoginAsync(
@@ -47,11 +51,19 @@ public class AuthenticationService : IAuthenticationService
                 cancellationToken);
 
         if (user is null || !user.IsActive)
+        {
+            _logger.LogWarning("Login failed because the user was not found or is inactive.");
             return null;
+        }
+            
 
         if (user.LockoutUntil.HasValue &&
             user.LockoutUntil.Value > DateTime.UtcNow)
         {
+            _logger.LogWarning(
+                "Login attempt rejected because user {UserId} is locked out. Tenant: {TenantId}.",
+                user.Id,
+                user.TenantId);
             return null;
         }
 
@@ -66,8 +78,26 @@ public class AuthenticationService : IAuthenticationService
                 user.LockoutUntil = DateTime.UtcNow.Add(LockoutDuration);
                 user.FailedLoginAttempts = 0;
             }
-
+            if (user.FailedLoginAttempts == 0 &&
+                user.LockoutUntil.HasValue)
+            {
+                _logger.LogWarning(
+                    "User {UserId} was locked out after reaching the maximum failed login attempts. Tenant: {TenantId}.",
+                    user.Id,
+                    user.TenantId);
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Failed login attempt for user {UserId}. Failed attempts: {FailedAttempts}.",
+                    user.Id,
+                    user.FailedLoginAttempts);
+            }
             await _context.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation(
+                "User {UserId} successfully authenticated. Tenant: {TenantId}.",
+                user.Id,
+                user.TenantId);
             return null;
         }
 
@@ -124,7 +154,13 @@ public class AuthenticationService : IAuthenticationService
                 cancellationToken);
 
         if (existingToken is null)
+        {
+            _logger.LogWarning(
+                "Refresh token validation failed because the token was not found.");
+
             return null;
+        }
+            
 
         var now = DateTime.UtcNow;
 
@@ -136,6 +172,11 @@ public class AuthenticationService : IAuthenticationService
                 now,
                 cancellationToken);
 
+            _logger.LogWarning(
+                "Refresh token reuse detected for user {UserId}. Token family {FamilyId} has been revoked.",
+                existingToken.UserId,
+                existingToken.FamilyId);
+
             await transaction.CommitAsync(cancellationToken);
             return null;
         }
@@ -143,6 +184,10 @@ public class AuthenticationService : IAuthenticationService
         if (existingToken.ExpiresAtUtc <= now ||
             !existingToken.User.IsActive)
         {
+            _logger.LogWarning(
+                "Refresh rejected for user {UserId}: token expired or user inactive.",
+                existingToken.UserId);
+
             return null;
         }
 
@@ -180,7 +225,17 @@ public class AuthenticationService : IAuthenticationService
                 now,
                 cancellationToken);
 
+            _logger.LogWarning(
+                "Concurrent refresh detected for user {UserId}. Token family {FamilyId} has been revoked.",
+                existingToken.UserId,
+                existingToken.FamilyId);
+
             await transaction.CommitAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Access and refresh tokens successfully renewed for user {UserId}.",
+                existingToken.UserId);
+
             return null;
         }
 
@@ -239,6 +294,10 @@ public class AuthenticationService : IAuthenticationService
             token.RevokedAtUtc = DateTime.UtcNow;
 
             await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Refresh token revoked during logout for user {UserId}.",
+                token.UserId);
         }
 
         return true;

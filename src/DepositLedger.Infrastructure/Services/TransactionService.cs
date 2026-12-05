@@ -30,24 +30,34 @@ public class TransactionService : ITransactionService
         _logger = logger;
     }
 
-    public async Task<List<LedgerTransaction>> GetTransactionsAsync(
-        Guid? accountId,
+    public async Task<PagedResult<LedgerTransaction>> GetAccountTransactionsAsync(
+        Guid accountId,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken)
     {
         var query = _dbContext.Transactions
             .AsNoTracking()
-            .AsQueryable();
+            .Where(transaction => transaction.AccountId == accountId);
 
-        if (accountId.HasValue)
-        {
-            query = query.Where(
-                transaction => transaction.AccountId == accountId.Value);
-        }
+        var totalCount = await query.CountAsync(cancellationToken);
 
-        return await query
+        var transactions = await query
             .OrderByDescending(transaction => transaction.CreatedAt)
+            .ThenByDescending(transaction => transaction.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
+
+        return new PagedResult<LedgerTransaction>
+        {
+            Items = transactions,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
     }
+
     public async Task<Result<LedgerTransaction>> CreateTransactionAsync(
     CreateTransactionRequest request,
     CancellationToken cancellationToken)

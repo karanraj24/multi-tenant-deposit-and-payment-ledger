@@ -19,4 +19,8 @@ public interface IAccountService
         Guid accountId,
         UpdateAccountRequest request,
         CancellationToken cancellationToken);
+
+    Task<List<Account>> SearchAccountsAsync(
+        string name,
+        CancellationToken cancellationToken);
 }

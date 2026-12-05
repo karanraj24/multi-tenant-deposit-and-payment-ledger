@@ -155,11 +155,14 @@ public class TenantIsolationTests
 
         var tenantAService = database.CreateTransactionService(tenantAContext);
 
-        var transactions = await tenantAService.GetTransactionsAsync(
-            null,
-            CancellationToken.None);
+       var pagedResult = await tenantAService.GetAccountTransactionsAsync(
+            accountB.Id,
+            page: 1,
+            pageSize: 10,
+            cancellationToken: CancellationToken.None);
 
-        Assert.Empty(transactions);
+        Assert.Equal(0, pagedResult.TotalCount);
+        Assert.Empty(pagedResult.Items);
     }
 
     [Fact]

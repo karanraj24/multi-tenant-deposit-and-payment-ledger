@@ -5,10 +5,20 @@ namespace DepositLedger.Infrastructure.Data.Initialization;
 
 public static class DatabaseInitializer
 {
+    private static readonly SemaphoreSlim InitializationLock = new(1, 1);
+
     public static async Task InitializeAsync(AppDbContext context)
     {
-        await context.Database.EnsureCreatedAsync();
+        await InitializationLock.WaitAsync();
 
-        await DatabaseSeeder.SeedAsync(context);
+        try
+        {
+            await context.Database.EnsureCreatedAsync();
+            await DatabaseSeeder.SeedAsync(context);
+        }
+        finally
+        {
+            InitializationLock.Release();
+        }
     }
 }

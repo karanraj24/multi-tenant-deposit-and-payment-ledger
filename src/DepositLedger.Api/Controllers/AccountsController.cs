@@ -195,7 +195,7 @@ public class AccountsController : ControllerBase
     }
 
     [HttpGet("search")]
-[   Authorize(Policy = "RequireAdmin")]
+    [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> SearchAccounts(
         [FromQuery] string name,
         CancellationToken cancellationToken)

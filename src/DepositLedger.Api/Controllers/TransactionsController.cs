@@ -2,7 +2,6 @@ using DepositLedger.Application.Transactions.DTOs;
 using DepositLedger.Application.Transactions.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using DepositLedger.Application.Common.Exceptions;
 
 namespace DepositLedger.Api.Controllers;
 
@@ -13,17 +12,15 @@ public class TransactionsController : ControllerBase
 {
     private readonly ITransactionService _transactionService;
 
-    public TransactionsController(
-        ITransactionService transactionService)
+    public TransactionsController(ITransactionService transactionService)
     {
         _transactionService = transactionService;
     }
 
     [HttpGet]
-    [HttpGet]
     public async Task<IActionResult> GetTransactions(
-    [FromQuery] Guid? accountId,
-    CancellationToken cancellationToken)
+        [FromQuery] Guid? accountId,
+        CancellationToken cancellationToken)
     {
         var transactions = await _transactionService.GetTransactionsAsync(
             accountId,
@@ -51,21 +48,18 @@ public class TransactionsController : ControllerBase
         [FromBody] CreateTransactionRequest request,
         CancellationToken cancellationToken)
     {
-        try
+        var result = await _transactionService.CreateTransactionAsync(
+            request,
+            cancellationToken);
+
+        if (!result.IsSuccess)
         {
-            var transaction = await _transactionService.CreateTransactionAsync(
-                request,
-                cancellationToken);
+            return MapFailure(result.ErrorCode, result.Error);
+        }
 
-            if (transaction is null)
-            {
-                return NotFound(new
-                {
-                    Message = "Account not found."
-                });
-            }
+        var transaction = result.Data!;
 
-            return CreatedAtAction(
+        return CreatedAtAction(
             nameof(CreateTransaction),
             new { id = transaction.Id },
             new
@@ -81,32 +75,6 @@ public class TransactionsController : ControllerBase
                 transaction.Description,
                 transaction.CreatedAt
             });
-        }
-        catch (ConcurrencyConflictException exception)
-        {
-            return Conflict(new
-            {
-                Message = exception.Message
-            });
-        }
-        catch (InvalidOperationException exception)
-        {
-            return BadRequest(new
-            {
-                Message = exception.Message
-            });
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Unauthorized();
-        }
-        catch (ArgumentException exception)
-        {
-            return BadRequest(new
-            {
-                Message = exception.Message
-            });
-        }
     }
 
     [HttpPost("transfer")]
@@ -114,40 +82,47 @@ public class TransactionsController : ControllerBase
         [FromBody] TransferTransactionRequest request,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await _transactionService.TransferAsync(
-                request,
-                cancellationToken);
+        var result = await _transactionService.TransferAsync(
+            request,
+            cancellationToken);
 
-            if (!result)
-            {
-                return NotFound(new
-                {
-                    Message = "Source or destination account was not found."
-                });
-            }
+        if (!result.IsSuccess)
+        {
+            return MapFailure(result.ErrorCode, result.Error);
+        }
 
-            return Ok(new
-            {
-                Message = "Transfer completed successfully."
-            });
-        }
-        catch (ConcurrencyConflictException exception)
+        return Ok(new
         {
-            return Conflict(new { Message = exception.Message });
-        }
-        catch (InvalidOperationException exception)
+            Message = "Transfer completed successfully."
+        });
+    }
+
+    private IActionResult MapFailure(string? errorCode, string? error)
+    {
+        var response = new
         {
-            return BadRequest(new { Message = exception.Message });
-        }
-        catch (UnauthorizedAccessException exception)
+            Message = error
+        };
+
+        return errorCode switch
         {
-            return Unauthorized(new { Message = exception.Message });
-        }
-        catch (ArgumentException exception)
-        {
-            return BadRequest(new { Message = exception.Message });
-        }
+            "UNAUTHENTICATED" => Unauthorized(response),
+
+            "ACCOUNT_NOT_FOUND" => NotFound(response),
+
+            "CONCURRENCY_CONFLICT" => Conflict(response),
+
+            "INSUFFICIENT_BALANCE" => BadRequest(response),
+
+            "INVALID_AMOUNT" => BadRequest(response),
+
+            "INVALID_TRANSACTION_TYPE" => BadRequest(response),
+
+            "INVALID_ACCOUNT_IDS" => BadRequest(response),
+
+            "SAME_ACCOUNT" => BadRequest(response),
+
+            _ => BadRequest(response)
+        };
     }
 }

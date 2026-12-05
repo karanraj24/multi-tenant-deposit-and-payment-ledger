@@ -1,3 +1,4 @@
+using DepositLedger.Application.Common.Models;
 using DepositLedger.Application.Transactions.DTOs;
 using DepositLedger.Domain.Entities;
 
@@ -8,11 +9,12 @@ public interface ITransactionService
     Task<List<LedgerTransaction>> GetTransactionsAsync(
         Guid? accountId,
         CancellationToken cancellationToken);
-    Task<LedgerTransaction?> CreateTransactionAsync(
+
+    Task<Result<LedgerTransaction>> CreateTransactionAsync(
         CreateTransactionRequest request,
         CancellationToken cancellationToken);
 
-    Task<bool> TransferAsync(
+    Task<Result> TransferAsync(
         TransferTransactionRequest request,
         CancellationToken cancellationToken);
 }

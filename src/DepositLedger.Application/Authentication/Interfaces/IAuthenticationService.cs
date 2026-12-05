@@ -1,18 +1,19 @@
 using DepositLedger.Application.Authentication.DTOs;
+using DepositLedger.Application.Common.Models;
 
 namespace DepositLedger.Application.Authentication.Interfaces;
 
 public interface IAuthenticationService
 {
-    Task<LoginResponse?> LoginAsync(
+    Task<Result<LoginResponse>> LoginAsync(
         LoginRequest request,
         CancellationToken cancellationToken = default);
-    
-    Task<RefreshTokenResponse?> RefreshAsync(
-    RefreshTokenRequest request,
-    CancellationToken cancellationToken = default);
 
-    Task<bool> LogoutAsync(
-    RefreshTokenRequest request,
-    CancellationToken cancellationToken = default);
+    Task<Result<RefreshTokenResponse>> RefreshAsync(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> LogoutAsync(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken = default);
 }

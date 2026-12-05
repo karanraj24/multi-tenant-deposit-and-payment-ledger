@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Data;
 using Microsoft.Extensions.Logging;
+using DepositLedger.Application.Common.Models;
 
 namespace DepositLedger.Infrastructure.Authentication;
 
@@ -39,9 +40,9 @@ public class AuthenticationService : IAuthenticationService
         _logger = logger;
     }
 
-    public async Task<LoginResponse?> LoginAsync(
-        LoginRequest request,
-        CancellationToken cancellationToken = default)
+    public async Task<Result<LoginResponse>> LoginAsync(
+    LoginRequest request,
+    CancellationToken cancellationToken = default)
     {
         var email = request.Email.Trim();
 
@@ -52,10 +53,13 @@ public class AuthenticationService : IAuthenticationService
 
         if (user is null || !user.IsActive)
         {
-            _logger.LogWarning("Login failed because the user was not found or is inactive.");
-            return null;
+            _logger.LogWarning(
+                "Login failed because the user was not found or is inactive.");
+
+            return Result<LoginResponse>.Failure(
+                "Invalid email or password.",
+                "INVALID_CREDENTIALS");
         }
-            
 
         if (user.LockoutUntil.HasValue &&
             user.LockoutUntil.Value > DateTime.UtcNow)
@@ -64,7 +68,10 @@ public class AuthenticationService : IAuthenticationService
                 "Login attempt rejected because user {UserId} is locked out. Tenant: {TenantId}.",
                 user.Id,
                 user.TenantId);
-            return null;
+
+            return Result<LoginResponse>.Failure(
+                "Account temporarily locked. Please try again later.",
+                "ACCOUNT_LOCKED");
         }
 
         if (!_passwordHasher.VerifyPassword(
@@ -77,14 +84,7 @@ public class AuthenticationService : IAuthenticationService
             {
                 user.LockoutUntil = DateTime.UtcNow.Add(LockoutDuration);
                 user.FailedLoginAttempts = 0;
-                _logger.LogInformation(
-                    "User {UserId} successfully authenticated. Tenant: {TenantId}.",
-                    user.Id,
-                    user.TenantId);
-            }
-            if (user.FailedLoginAttempts == 0 &&
-                user.LockoutUntil.HasValue)
-            {
+
                 _logger.LogWarning(
                     "User {UserId} was locked out after reaching the maximum failed login attempts. Tenant: {TenantId}.",
                     user.Id,
@@ -97,8 +97,12 @@ public class AuthenticationService : IAuthenticationService
                     user.Id,
                     user.FailedLoginAttempts);
             }
+
             await _context.SaveChangesAsync(cancellationToken);
-            return null;
+
+            return Result<LoginResponse>.Failure(
+                "Invalid email or password.",
+                "INVALID_CREDENTIALS");
         }
 
         user.FailedLoginAttempts = 0;
@@ -122,26 +126,31 @@ public class AuthenticationService : IAuthenticationService
         _context.RefreshTokens.Add(refreshTokenEntity);
 
         await _context.SaveChangesAsync(cancellationToken);
+
         _logger.LogInformation(
             "User {UserId} successfully logged in. Tenant: {TenantId}.",
             user.Id,
             user.TenantId);
 
-        return new LoginResponse
+        return Result<LoginResponse>.Success(new LoginResponse
         {
             AccessToken = accessToken,
             ExpiresAtUtc = accessTokenExpiry,
             RefreshToken = refreshToken,
             RefreshTokenExpiresAtUtc = refreshTokenExpiry
-        };
+        });
     }
 
-    public async Task<RefreshTokenResponse?> RefreshAsync(
+    public async Task<Result<RefreshTokenResponse>> RefreshAsync(
     RefreshTokenRequest request,
     CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
-            return null;
+        {
+            return Result<RefreshTokenResponse>.Failure(
+                "Refresh token is required.",
+                "INVALID_REFRESH_TOKEN");
+        }
 
         var tokenHash = _refreshTokenGenerator.HashToken(
             request.RefreshToken);
@@ -162,13 +171,13 @@ public class AuthenticationService : IAuthenticationService
             _logger.LogWarning(
                 "Refresh token validation failed because the token was not found.");
 
-            return null;
+            return Result<RefreshTokenResponse>.Failure(
+                "Invalid or expired refresh token.",
+                "INVALID_REFRESH_TOKEN");
         }
-            
 
         var now = DateTime.UtcNow;
 
-        // Detect reuse of an already consumed token.
         if (existingToken.RevokedAtUtc.HasValue)
         {
             await RevokeTokenFamilyAsync(
@@ -182,7 +191,10 @@ public class AuthenticationService : IAuthenticationService
                 existingToken.FamilyId);
 
             await transaction.CommitAsync(cancellationToken);
-            return null;
+
+            return Result<RefreshTokenResponse>.Failure(
+                "Invalid or expired refresh token.",
+                "INVALID_REFRESH_TOKEN");
         }
 
         if (existingToken.ExpiresAtUtc <= now ||
@@ -192,11 +204,13 @@ public class AuthenticationService : IAuthenticationService
                 "Refresh rejected for user {UserId}: token expired or user inactive.",
                 existingToken.UserId);
 
-            return null;
+            return Result<RefreshTokenResponse>.Failure(
+                "Invalid or expired refresh token.",
+                "INVALID_REFRESH_TOKEN");
         }
 
         var newRefreshToken = _refreshTokenGenerator.GenerateToken();
-        var newRefreshTokenExpiry = now.AddDays(7);
+        var newRefreshTokenExpiry = now.Add(RefreshTokenDuration);
 
         var replacement = new RefreshToken
         {
@@ -207,7 +221,6 @@ public class AuthenticationService : IAuthenticationService
             ExpiresAtUtc = newRefreshTokenExpiry
         };
 
-        // Atomically consume the existing token.
         var affectedRows = await _context.RefreshTokens
             .Where(rt =>
                 rt.Id == existingToken.Id &&
@@ -221,7 +234,6 @@ public class AuthenticationService : IAuthenticationService
                         replacement.Id),
                 cancellationToken);
 
-        // Another request may already have consumed this token.
         if (affectedRows == 0)
         {
             await RevokeTokenFamilyAsync(
@@ -236,8 +248,9 @@ public class AuthenticationService : IAuthenticationService
 
             await transaction.CommitAsync(cancellationToken);
 
-
-            return null;
+            return Result<RefreshTokenResponse>.Failure(
+                "Invalid or expired refresh token.",
+                "INVALID_REFRESH_TOKEN");
         }
 
         var (accessToken, accessTokenExpiry) =
@@ -247,18 +260,20 @@ public class AuthenticationService : IAuthenticationService
 
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
         _logger.LogInformation(
             "Access and refresh tokens successfully renewed for user {UserId}.",
             existingToken.UserId);
 
-        return new RefreshTokenResponse
-        {
-            AccessToken = accessToken,
-            ExpiresAtUtc = accessTokenExpiry,
-            RefreshToken = newRefreshToken,
-            RefreshTokenExpiresAtUtc = newRefreshTokenExpiry
-        };
-    }   
+        return Result<RefreshTokenResponse>.Success(
+            new RefreshTokenResponse
+            {
+                AccessToken = accessToken,
+                ExpiresAtUtc = accessTokenExpiry,
+                RefreshToken = newRefreshToken,
+                RefreshTokenExpiresAtUtc = newRefreshTokenExpiry
+            });
+    }  
 
     private async Task RevokeTokenFamilyAsync(
     Guid familyId,
@@ -275,12 +290,16 @@ public class AuthenticationService : IAuthenticationService
                 cancellationToken);
     }
 
-    public async Task<bool> LogoutAsync(
+    public async Task<Result> LogoutAsync(
     RefreshTokenRequest request,
     CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
-            return false;
+        {
+            return Result.Failure(
+                "Invalid refresh token.",
+                "INVALID_REFRESH_TOKEN");
+        }
 
         var tokenHash = _refreshTokenGenerator.HashToken(
             request.RefreshToken);
@@ -291,7 +310,11 @@ public class AuthenticationService : IAuthenticationService
                 cancellationToken);
 
         if (token is null)
-            return false;
+        {
+            return Result.Failure(
+                "Invalid refresh token.",
+                "INVALID_REFRESH_TOKEN");
+        }
 
         if (token.RevokedAtUtc is null)
         {
@@ -304,6 +327,6 @@ public class AuthenticationService : IAuthenticationService
                 token.UserId);
         }
 
-        return true;
+        return Result.Success();
     }
 }

@@ -7,6 +7,7 @@ using DepositLedger.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using DepositLedger.Application.Common.Exceptions;
 using Microsoft.Extensions.Logging;
+using DepositLedger.Application.Common.Models;
 
 namespace DepositLedger.Infrastructure.Services;
 
@@ -47,47 +48,49 @@ public class TransactionService : ITransactionService
             .OrderByDescending(transaction => transaction.CreatedAt)
             .ToListAsync(cancellationToken);
     }
-    public async Task<LedgerTransaction?> CreateTransactionAsync(
-        CreateTransactionRequest request,
-        CancellationToken cancellationToken)
+    public async Task<Result<LedgerTransaction>> CreateTransactionAsync(
+    CreateTransactionRequest request,
+    CancellationToken cancellationToken)
     {
         var tenantId = _currentTenant.TenantId;
         var userId = _currentUser.UserId;
 
-        if (!userId.HasValue)
+        if (!userId.HasValue || !tenantId.HasValue)
         {
-            throw new UnauthorizedAccessException(
-                "Authenticated user could not be identified.");
-        }
-
-        if (!tenantId.HasValue)
-        {
-            throw new UnauthorizedAccessException(
-                "Authenticated tenant could not be identified.");
+            return Result<LedgerTransaction>.Failure(
+                "Authenticated user or tenant could not be identified.",
+                "UNAUTHENTICATED");
         }
 
         if (request.Amount <= 0)
         {
-            throw new ArgumentException(
-                "Transaction amount must be greater than zero.");
+            return Result<LedgerTransaction>.Failure(
+                "Transaction amount must be greater than zero.",
+                "INVALID_AMOUNT");
         }
 
-        if (request.Type is not (TransactionType.Deposit or TransactionType.Payment))
+        if (request.Type is not (
+            TransactionType.Deposit or TransactionType.Payment))
         {
-            throw new ArgumentException(
-                "Only Deposit and Payment are supported by this endpoint. Use the transfer endpoint for transfers.");
+            return Result<LedgerTransaction>.Failure(
+                "Only Deposit and Payment are supported. Use the transfer endpoint for transfers.",
+                "INVALID_TRANSACTION_TYPE");
         }
-        
+
         var account = await _dbContext.Accounts
             .FirstOrDefaultAsync(
                 account => account.Id == request.AccountId,
                 cancellationToken);
-                
+
         if (account is null)
         {
-            return null;
+            return Result<LedgerTransaction>.Failure(
+                "Account not found.",
+                "ACCOUNT_NOT_FOUND");
         }
+
         var balanceBefore = account.Balance;
+
         switch (request.Type)
         {
             case TransactionType.Deposit:
@@ -97,14 +100,17 @@ public class TransactionService : ITransactionService
             case TransactionType.Payment:
                 if (account.Balance < request.Amount)
                 {
-                    throw new InvalidOperationException(
-                        "Insufficient account balance.");
+                    return Result<LedgerTransaction>.Failure(
+                        "Insufficient account balance.",
+                        "INSUFFICIENT_BALANCE");
                 }
 
                 account.Balance -= request.Amount;
                 break;
         }
+
         account.Version = Guid.NewGuid();
+
         var transaction = new LedgerTransaction
         {
             Id = Guid.NewGuid(),
@@ -133,6 +139,8 @@ public class TransactionService : ITransactionService
                 account.Id,
                 tenantId.Value,
                 userId.Value);
+
+            return Result<LedgerTransaction>.Success(transaction);
         }
         catch (DbUpdateConcurrencyException exception)
         {
@@ -142,42 +150,51 @@ public class TransactionService : ITransactionService
                 account.Id,
                 tenantId.Value);
 
-            throw new ConcurrencyConflictException(
-                "The account balance was modified by another transaction. Please refresh and try again.");
+            return Result<LedgerTransaction>.Failure(
+                "The account balance was modified by another transaction. Please refresh and try again.",
+                "CONCURRENCY_CONFLICT");
         }
-
-        return transaction;
     }
 
-    public async Task<bool> TransferAsync(
+    public async Task<Result> TransferAsync(
     TransferTransactionRequest request,
     CancellationToken cancellationToken)
     {
-        var tenantId = _currentTenant.TenantId
-            ?? throw new UnauthorizedAccessException("Tenant not found.");
+        var tenantId = _currentTenant.TenantId;
+        var userId = _currentUser.UserId;
 
-        var userId = _currentUser.UserId
-            ?? throw new UnauthorizedAccessException("User not found.");
+        if (!tenantId.HasValue || !userId.HasValue)
+        {
+            return Result.Failure(
+                "Authenticated user or tenant could not be identified.",
+                "UNAUTHENTICATED");
+        }
 
         if (request.SourceAccountId == Guid.Empty ||
             request.DestinationAccountId == Guid.Empty)
         {
-            throw new ArgumentException("Both account IDs are required.");
+            return Result.Failure(
+                "Both account IDs are required.",
+                "INVALID_ACCOUNT_IDS");
         }
 
         if (request.SourceAccountId == request.DestinationAccountId)
         {
-            throw new ArgumentException(
-                "Source and destination accounts must be different.");
+            return Result.Failure(
+                "Source and destination accounts must be different.",
+                "SAME_ACCOUNT");
         }
 
         if (request.Amount <= 0)
         {
-            throw new ArgumentException("Transfer amount must be greater than zero.");
+            return Result.Failure(
+                "Transfer amount must be greater than zero.",
+                "INVALID_AMOUNT");
         }
 
         await using var dbTransaction =
-            await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
 
         var sourceAccount = await _dbContext.Accounts
             .FirstOrDefaultAsync(
@@ -191,13 +208,16 @@ public class TransactionService : ITransactionService
 
         if (sourceAccount is null || destinationAccount is null)
         {
-            return false;
+            return Result.Failure(
+                "Source or destination account was not found.",
+                "ACCOUNT_NOT_FOUND");
         }
 
         if (sourceAccount.Balance < request.Amount)
         {
-            throw new InvalidOperationException(
-                "Insufficient account balance.");
+            return Result.Failure(
+                "Insufficient account balance.",
+                "INSUFFICIENT_BALANCE");
         }
 
         var sourceBalanceBefore = sourceAccount.Balance;
@@ -215,10 +235,10 @@ public class TransactionService : ITransactionService
         var transferOut = new LedgerTransaction
         {
             Id = Guid.NewGuid(),
-            TenantId = tenantId,
+            TenantId = tenantId.Value,
             AccountId = sourceAccount.Id,
             TransferId = transferId,
-            CreatedByUserId = userId,
+            CreatedByUserId = userId.Value,
             AccountHolderName = sourceAccount.AccountHolderName,
             Type = TransactionType.TransferOut,
             Amount = request.Amount,
@@ -231,10 +251,10 @@ public class TransactionService : ITransactionService
         var transferIn = new LedgerTransaction
         {
             Id = Guid.NewGuid(),
-            TenantId = tenantId,
+            TenantId = tenantId.Value,
             AccountId = destinationAccount.Id,
             TransferId = transferId,
-            CreatedByUserId = userId,
+            CreatedByUserId = userId.Value,
             AccountHolderName = destinationAccount.AccountHolderName,
             Type = TransactionType.TransferIn,
             Amount = request.Amount,
@@ -252,12 +272,14 @@ public class TransactionService : ITransactionService
             await dbTransaction.CommitAsync(cancellationToken);
 
             _logger.LogInformation(
-            "Transfer {TransferId} completed from account {SourceAccountId} to account {DestinationAccountId} in tenant {TenantId} by user {UserId}.",
+                "Transfer {TransferId} completed from account {SourceAccountId} to account {DestinationAccountId} in tenant {TenantId} by user {UserId}.",
                 transferId,
                 sourceAccount.Id,
                 destinationAccount.Id,
-                tenantId,
-                userId);
+                tenantId.Value,
+                userId.Value);
+
+            return Result.Success();
         }
         catch (DbUpdateConcurrencyException exception)
         {
@@ -266,11 +288,11 @@ public class TransactionService : ITransactionService
                 "Concurrency conflict during transfer from account {SourceAccountId} to account {DestinationAccountId} in tenant {TenantId}.",
                 request.SourceAccountId,
                 request.DestinationAccountId,
-                tenantId);
-            throw new ConcurrencyConflictException(
-                "One of the accounts was modified by another transaction. Refresh and try again.");
-        }
+                tenantId.Value);
 
-        return true;
+            return Result.Failure(
+                "One of the accounts was modified by another transaction. Refresh and try again.",
+                "CONCURRENCY_CONFLICT");
+        }
     }
 }

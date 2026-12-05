@@ -35,12 +35,12 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Account>()
             .HasQueryFilter(account =>
-                CurrentTenantId.HasValue &&
-                account.TenantId == CurrentTenantId.Value);
+            CurrentTenantId.HasValue &&
+            account.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<LedgerTransaction>()
             .HasQueryFilter(transaction =>
-                CurrentTenantId.HasValue &&
-                transaction.TenantId == CurrentTenantId.Value);
+            CurrentTenantId.HasValue &&
+            transaction.TenantId == CurrentTenantId);
     }
 }

@@ -100,4 +100,21 @@ public sealed class SqliteTestDatabase : IAsyncDisposable
     {
         await _keepAliveConnection.DisposeAsync();
     }
+
+    public AppDbContext CreateContextForTenant(
+    Guid? tenantId,
+    params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_connectionString);
+
+        if (interceptors.Length > 0)
+        {
+            optionsBuilder.AddInterceptors(interceptors);
+        }
+
+        return new AppDbContext(
+            optionsBuilder.Options,
+            new TestCurrentTenant { TenantId = tenantId });
+    }
 }

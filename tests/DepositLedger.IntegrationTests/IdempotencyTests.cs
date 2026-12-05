@@ -1,4 +1,3 @@
-
 using System.Net;
 using System.Net.Http.Json;
 using DepositLedger.Application.Accounts.DTOs;
@@ -86,6 +85,51 @@ public class IdempotencyTests
         Assert.Equal(100m, secondTransaction.BalanceAfter);
 
         await VerifyAccountBalanceAsync(client, account.Id, 100m, 1);
+    }
+
+    [Fact]
+    public async Task Deposit_ConcurrentRequestsWithSameKey_ProcessesOnlyOnce()
+    {
+        using var firstClient = _factory.CreateClient();
+        using var secondClient = _factory.CreateClient();
+
+        await TestAuthenticationHelper.SetBearerTokenAsync(
+            firstClient, _factory, "admin@acme.test");
+
+        var account = await CreateTestAccountAsync(firstClient);
+
+        await TestAuthenticationHelper.SetBearerTokenAsync(
+            firstClient, _factory, "cashier@acme.test");
+
+        await TestAuthenticationHelper.SetBearerTokenAsync(
+            secondClient, _factory, "cashier@acme.test");
+
+        const string key = "concurrent-deposit-idempotency-001";
+        var endpoint = $"/api/accounts/{account.Id}/deposits";
+
+        var firstTask = SendTransactionAsync(
+            firstClient, endpoint, key, 100m, "Concurrent idempotency test");
+
+        var secondTask = SendTransactionAsync(
+            secondClient, endpoint, key, 100m, "Concurrent idempotency test");
+
+        var responses = await Task.WhenAll(firstTask, secondTask);
+
+        Assert.All(responses, response =>
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+
+        var firstTransaction =
+            await responses[0].Content.ReadFromJsonAsync<TransactionResponse>();
+
+        var secondTransaction =
+            await responses[1].Content.ReadFromJsonAsync<TransactionResponse>();
+
+        Assert.NotNull(firstTransaction);
+        Assert.NotNull(secondTransaction);
+        Assert.Equal(firstTransaction.Id, secondTransaction.Id);
+
+        await VerifyAccountBalanceAsync(
+            firstClient, account.Id, 100m, 1);
     }
 
     [Fact]

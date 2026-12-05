@@ -230,6 +230,7 @@ public class TransactionService : ITransactionService
 
             return Result<LedgerTransaction>.Success(transaction);
         }
+        
         catch (DbUpdateConcurrencyException exception)
         {
             _logger.LogWarning(
@@ -238,10 +239,39 @@ public class TransactionService : ITransactionService
                 account.Id,
                 tenantId.Value);
 
+            // A concurrent request using the same idempotency key
+            // may already have completed successfully.
+            if (idempotencyKey is not null)
+            {
+                _dbContext.ChangeTracker.Clear();
+
+                var existingRecord = await _dbContext.IdempotencyRecords
+                    .AsNoTracking()
+                    .Include(record => record.Transaction)
+                    .FirstOrDefaultAsync(
+                        record => record.Key == idempotencyKey,
+                        cancellationToken);
+
+                if (existingRecord is not null &&
+                    existingRecord.ExpiresAt > DateTime.UtcNow)
+                {
+                    if (existingRecord.RequestHash != requestHash)
+                    {
+                        return Result<LedgerTransaction>.Failure(
+                            "This idempotency key has already been used with a different request.",
+                            "IDEMPOTENCY_KEY_REUSED");
+                    }
+
+                    return Result<LedgerTransaction>.Success(
+                        existingRecord.Transaction);
+                }
+            }
+
             return Result<LedgerTransaction>.Failure(
                 "The account balance was modified by another transaction. Please refresh and try again.",
                 "CONCURRENCY_CONFLICT");
         }
+
         catch (DbUpdateException) when (idempotencyKey is not null)
         {
             // A concurrent request may have inserted the same unique key.

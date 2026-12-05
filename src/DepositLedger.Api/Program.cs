@@ -16,6 +16,7 @@ using DepositLedger.Infrastructure.Services;
 using DepositLedger.Application.Transactions.Interfaces;
 using Serilog;
 using Serilog.Events;
+using DepositLedger.Api.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 var logDirectory = Path.Combine(
@@ -163,6 +164,7 @@ if (app.Environment.IsDevelopment())
             "DepositLedger API v1");
     });
 }
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseHttpsRedirection();
 

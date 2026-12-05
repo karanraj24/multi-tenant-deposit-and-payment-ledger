@@ -223,14 +223,23 @@ public class AccountsController : ControllerBase
 
         return Ok(response);
     }
-
+    
     [HttpPost("{id:guid}/deposits")]
     [Authorize(Policy = "CanCreateTransactions")]
     public async Task<IActionResult> CreateDeposit(
         Guid id,
         [FromBody] AccountTransactionRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return BadRequest(new
+            {
+                Message = "The Idempotency-Key header is required."
+            });
+        }
+
         var result = await _transactionService.CreateTransactionAsync(
             new CreateTransactionRequest
             {
@@ -239,6 +248,7 @@ public class AccountsController : ControllerBase
                 Amount = request.Amount,
                 Description = request.Description
             },
+            idempotencyKey,
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -262,14 +272,23 @@ public class AccountsController : ControllerBase
             CreatedAt = transaction.CreatedAt
         });
     }
-
+    
     [HttpPost("{id:guid}/payments")]
     [Authorize(Policy = "CanCreateTransactions")]
     public async Task<IActionResult> CreatePayment(
         Guid id,
         [FromBody] AccountTransactionRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return BadRequest(new
+            {
+                Message = "The Idempotency-Key header is required."
+            });
+        }
+
         var result = await _transactionService.CreateTransactionAsync(
             new CreateTransactionRequest
             {
@@ -278,6 +297,7 @@ public class AccountsController : ControllerBase
                 Amount = request.Amount,
                 Description = request.Description
             },
+            idempotencyKey,
             cancellationToken);
 
         if (!result.IsSuccess)
@@ -303,14 +323,16 @@ public class AccountsController : ControllerBase
     }
 
     private IActionResult MapTransactionError(
-        string? errorCode,
-        string? error)
+    string? errorCode,
+    string? error)
     {
         return errorCode switch
         {
             "UNAUTHENTICATED" => Unauthorized(new { Message = error }),
             "ACCOUNT_NOT_FOUND" => NotFound(new { Message = error }),
             "CONCURRENCY_CONFLICT" => Conflict(new { Message = error }),
+            "IDEMPOTENCY_KEY_REUSED" => Conflict(new { Message = error }),
+            "INVALID_IDEMPOTENCY_KEY" => BadRequest(new { Message = error }),
             _ => BadRequest(new { Message = error })
         };
     }

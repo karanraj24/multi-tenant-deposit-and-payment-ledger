@@ -25,6 +25,8 @@ public class AppDbContext : DbContext
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<LedgerTransaction> Transactions => Set<LedgerTransaction>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords
+    => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,5 +44,10 @@ public class AppDbContext : DbContext
             .HasQueryFilter(transaction =>
             CurrentTenantId.HasValue &&
             transaction.TenantId == CurrentTenantId);
+            
+        modelBuilder.Entity<IdempotencyRecord>()
+            .HasQueryFilter(record =>
+                CurrentTenantId.HasValue &&
+                record.TenantId == CurrentTenantId);
     }
 }

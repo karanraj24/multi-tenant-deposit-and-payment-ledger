@@ -1,8 +1,10 @@
+
 using DepositLedger.Application.Accounts.DTOs;
 using DepositLedger.Application.Accounts.Interfaces;
+using DepositLedger.Application.Common.Exceptions;
+using DepositLedger.Application.Transactions.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using DepositLedger.Application.Common.Exceptions;
 
 namespace DepositLedger.Api.Controllers;
 
@@ -12,13 +14,18 @@ namespace DepositLedger.Api.Controllers;
 public class AccountsController : ControllerBase
 {
     private readonly IAccountService _accountService;
+    private readonly ITransactionService _transactionService;
 
-    public AccountsController(IAccountService accountService)
+    public AccountsController(
+        IAccountService accountService,
+        ITransactionService transactionService)
     {
         _accountService = accountService;
+        _transactionService = transactionService;
     }
+
     [HttpGet]
-    [Authorize(Policy = "CanCreateTransactions")]
+    [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> GetAccounts(
         CancellationToken cancellationToken)
     {
@@ -36,8 +43,9 @@ public class AccountsController : ControllerBase
 
         return Ok(response);
     }
+
     [HttpGet("{id:guid}")]
-    [Authorize(Policy = "CanCreateTransactions")]
+    [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> GetAccountById(
         Guid id,
         CancellationToken cancellationToken)
@@ -64,6 +72,51 @@ public class AccountsController : ControllerBase
         });
     }
 
+    [HttpGet("{id:guid}/transactions")]
+    [Authorize(Policy = "RequireAdmin")]
+    public async Task<IActionResult> GetAccountTransactions(
+        Guid id,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1)
+        {
+            return BadRequest(new
+            {
+                Message = "Page must be greater than zero."
+            });
+        }
+
+        if (pageSize < 1 || pageSize > 100)
+        {
+            return BadRequest(new
+            {
+                Message = "Page size must be between 1 and 100."
+            });
+        }
+
+        var account = await _accountService.GetAccountByIdAsync(
+            id,
+            cancellationToken);
+
+        if (account is null)
+        {
+            return NotFound(new
+            {
+                Message = "Account not found."
+            });
+        }
+
+        var result = await _transactionService.GetAccountTransactionsAsync(
+            id,
+            page,
+            pageSize,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
     [HttpPost]
     [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> CreateAccount(
@@ -85,7 +138,7 @@ public class AccountsController : ControllerBase
             }
 
             return CreatedAtAction(
-                nameof(CreateAccount),
+                nameof(GetAccountById),
                 new { id = account.Id },
                 new
                 {
@@ -108,12 +161,13 @@ public class AccountsController : ControllerBase
             return Unauthorized();
         }
     }
+
     [HttpPut("{id:guid}")]
     [Authorize(Policy = "RequireAdmin")]
     public async Task<IActionResult> UpdateAccount(
-    Guid id,
-    [FromBody] UpdateAccountRequest request,
-    CancellationToken cancellationToken)
+        Guid id,
+        [FromBody] UpdateAccountRequest request,
+        CancellationToken cancellationToken)
     {
         var account = await _accountService.UpdateAccountAsync(
             id,

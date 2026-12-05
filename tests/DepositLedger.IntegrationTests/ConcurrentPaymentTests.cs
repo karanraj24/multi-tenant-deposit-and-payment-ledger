@@ -1,4 +1,4 @@
-using DepositLedger.Application.Common.Exceptions;
+
 using DepositLedger.Application.Transactions.DTOs;
 using DepositLedger.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +20,6 @@ public class ConcurrentPaymentTests
         const decimal paymentAmount = 10m;
 
         var account = await database.CreateAccountAsync(openingBalance);
-
         var interceptor = new ConcurrencyTestInterceptor();
 
         var successfulPayments = 0;
@@ -35,34 +34,28 @@ public class ConcurrentPaymentTests
 
                 var service = database.CreateTransactionService(context);
 
-                try
-                {
-                    var transaction = await service.CreateTransactionAsync(
-                        new CreateTransactionRequest
-                        {
-                            AccountId = account.Id,
-                            Type = TransactionType.Payment,
-                            Amount = paymentAmount,
-                            Description = "Concurrent payment test"
-                        },
-                        CancellationToken.None);
-
-                    if (transaction is null)
+                var result = await service.CreateTransactionAsync(
+                    new CreateTransactionRequest
                     {
-                        Interlocked.Increment(ref rejectedPayments);
-                        return;
-                    }
+                        AccountId = account.Id,
+                        Type = TransactionType.Payment,
+                        Amount = paymentAmount,
+                        Description = "Concurrent payment test"
+                    },
+                    CancellationToken.None);
 
+                if (result.IsSuccess)
+                {
                     Interlocked.Increment(ref successfulPayments);
                 }
-                catch (ConcurrencyConflictException)
-                {
-                    Interlocked.Increment(ref concurrencyConflicts);
-                    Interlocked.Increment(ref rejectedPayments);
-                }
-                catch (InvalidOperationException)
+                else
                 {
                     Interlocked.Increment(ref rejectedPayments);
+
+                    if (result.ErrorCode == "CONCURRENCY_CONFLICT")
+                    {
+                        Interlocked.Increment(ref concurrencyConflicts);
+                    }
                 }
             });
 

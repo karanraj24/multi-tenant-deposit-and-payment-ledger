@@ -42,15 +42,17 @@ public class ConcurrentTransferTests
 
             var service = database.CreateTransactionService(context);
 
-            return await service.TransferAsync(
-                new TransferTransactionRequest
-                {
-                    SourceAccountId = sourceId,
-                    DestinationAccountId = destinationId,
-                    Amount = amount,
-                    Description = "Concurrent transfer test"
-                },
-                CancellationToken.None);
+            var result = await service.TransferAsync(
+            new TransferTransactionRequest
+            {
+                SourceAccountId = sourceId,
+                DestinationAccountId = destinationId,
+                Amount = amount,
+                Description = "Concurrent transfer test"
+            },
+            CancellationToken.None);
+
+            return result.IsSuccess;
         }
 
         var transferAToB = ExecuteTransferAsync(

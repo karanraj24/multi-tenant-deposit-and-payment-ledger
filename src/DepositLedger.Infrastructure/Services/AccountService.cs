@@ -106,4 +106,18 @@ public class AccountService : IAccountService
 
         return account;
     }
+
+    public async Task<List<Account>> SearchAccountsAsync(
+    string name,
+    CancellationToken cancellationToken)
+    {
+        var searchTerm = name.Trim().ToLower();
+
+        return await _dbContext.Accounts
+            .AsNoTracking()
+            .Where(account =>
+                account.AccountHolderName.ToLower().Contains(searchTerm))
+            .OrderBy(account => account.AccountHolderName)
+            .ToListAsync(cancellationToken);
+    }
 }

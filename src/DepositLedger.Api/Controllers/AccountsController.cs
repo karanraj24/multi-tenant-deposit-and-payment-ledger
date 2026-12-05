@@ -191,4 +191,34 @@ public class AccountsController : ControllerBase
             account.CreatedAt
         });
     }
+
+    [HttpGet("search")]
+[   Authorize(Policy = "RequireAdmin")]
+    public async Task<IActionResult> SearchAccounts(
+        [FromQuery] string name,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return BadRequest(new
+            {
+                Message = "Search name is required."
+            });
+        }
+
+        var accounts = await _accountService.SearchAccountsAsync(
+            name,
+            cancellationToken);
+
+        var response = accounts.Select(account => new
+        {
+            account.Id,
+            account.AccountNumber,
+            account.AccountHolderName,
+            account.Balance,
+            account.CreatedAt
+        });
+
+        return Ok(response);
+    }
 }

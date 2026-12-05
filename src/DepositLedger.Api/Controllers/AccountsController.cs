@@ -5,6 +5,8 @@ using DepositLedger.Application.Common.Exceptions;
 using DepositLedger.Application.Transactions.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using DepositLedger.Application.Transactions.DTOs;
+using DepositLedger.Domain.Enums;
 
 namespace DepositLedger.Api.Controllers;
 
@@ -221,4 +223,96 @@ public class AccountsController : ControllerBase
 
         return Ok(response);
     }
+
+    [HttpPost("{id:guid}/deposits")]
+    [Authorize(Policy = "CanCreateTransactions")]
+    public async Task<IActionResult> CreateDeposit(
+        Guid id,
+        [FromBody] AccountTransactionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _transactionService.CreateTransactionAsync(
+            new CreateTransactionRequest
+            {
+                AccountId = id,
+                Type = TransactionType.Deposit,
+                Amount = request.Amount,
+                Description = request.Description
+            },
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return MapTransactionError(result.ErrorCode, result.Error);
+        }
+
+        var transaction = result.Data!;
+
+        return Ok(new TransactionResponse
+        {
+            Id = transaction.Id,
+            AccountId = transaction.AccountId,
+            CreatedByUserId = transaction.CreatedByUserId,
+            AccountHolderName = transaction.AccountHolderName,
+            Type = (int)transaction.Type,
+            Amount = transaction.Amount,
+            BalanceBefore = transaction.BalanceBefore,
+            BalanceAfter = transaction.BalanceAfter,
+            Description = transaction.Description,
+            CreatedAt = transaction.CreatedAt
+        });
+    }
+
+    [HttpPost("{id:guid}/payments")]
+    [Authorize(Policy = "CanCreateTransactions")]
+    public async Task<IActionResult> CreatePayment(
+        Guid id,
+        [FromBody] AccountTransactionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _transactionService.CreateTransactionAsync(
+            new CreateTransactionRequest
+            {
+                AccountId = id,
+                Type = TransactionType.Payment,
+                Amount = request.Amount,
+                Description = request.Description
+            },
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return MapTransactionError(result.ErrorCode, result.Error);
+        }
+
+        var transaction = result.Data!;
+
+        return Ok(new TransactionResponse
+        {
+            Id = transaction.Id,
+            AccountId = transaction.AccountId,
+            CreatedByUserId = transaction.CreatedByUserId,
+            AccountHolderName = transaction.AccountHolderName,
+            Type = (int)transaction.Type,
+            Amount = transaction.Amount,
+            BalanceBefore = transaction.BalanceBefore,
+            BalanceAfter = transaction.BalanceAfter,
+            Description = transaction.Description,
+            CreatedAt = transaction.CreatedAt
+        });
+    }
+
+    private IActionResult MapTransactionError(
+        string? errorCode,
+        string? error)
+    {
+        return errorCode switch
+        {
+            "UNAUTHENTICATED" => Unauthorized(new { Message = error }),
+            "ACCOUNT_NOT_FOUND" => NotFound(new { Message = error }),
+            "CONCURRENCY_CONFLICT" => Conflict(new { Message = error }),
+            _ => BadRequest(new { Message = error })
+        };
+    }
+
 }

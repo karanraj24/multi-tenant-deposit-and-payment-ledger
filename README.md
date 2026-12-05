@@ -210,6 +210,24 @@ Confirmed successful insertion of initial tenant, user, and account records.
 - Verified transaction creation, balance updates, history retrieval, and tenant isolation.
 -   Implemented Transaction Concurrency and Transfer money from one accoubnt to another
 
+## Logging and Exception Handling
+
+- Implemented structured logging using Serilog.
+- Configured console and daily rolling file logging.
+- Added HTTP request logging.
+- Added authentication and transaction activity logs.
+- Added global exception handling middleware.
+- Unexpected exceptions return standardized ProblemDetails responses.
+- Log files are retained for 14 days.
+
+### Log Location
+
+`src/DepositLedger.Api/logs/`
+
+Log files follow the naming convention:
+
+`deposit-ledger-yyyyMMdd.log`
+
 ## AI Assistance
 
 AI-assisted development is documented in [AI_USAGE.md](AI_USAGE.md), including tasks, corrections, and verification performed throughout the project.

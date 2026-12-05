@@ -133,7 +133,6 @@ public class AccountEndpointsTests
         public decimal Balance { get; set; }
     }
 
-
     [Fact]
     public async Task Cashier_CanDepositMoney()
     {
@@ -153,7 +152,8 @@ public class AccountEndpointsTests
 
         const decimal depositAmount = 500m;
 
-        var response = await client.PostAsJsonAsync(
+        var response = await PostAsJsonWithIdempotencyKeyAsync(
+            client,
             $"/api/accounts/{account.Id}/deposits",
             new
             {
@@ -177,7 +177,6 @@ public class AccountEndpointsTests
         Assert.NotEqual(Guid.Empty, transaction.Id);
         Assert.NotEqual(default, transaction.CreatedAt);
 
-        // Verify the actual account balance.
         await TestAuthenticationHelper.SetBearerTokenAsync(
             client,
             _factory,
@@ -187,7 +186,7 @@ public class AccountEndpointsTests
 
         Assert.Equal(500m, updatedAccount.Balance);
     }
-   
+
     [Fact]
     public async Task Cashier_CanMakePayment()
     {
@@ -201,7 +200,8 @@ public class AccountEndpointsTests
         var account = await CreateTestAccountAsync(client);
 
         // Step 1: Admin deposits 500 to fund the account.
-        var depositResponse = await client.PostAsJsonAsync(
+        var depositResponse = await PostAsJsonWithIdempotencyKeyAsync(
+            client,
             $"/api/accounts/{account.Id}/deposits",
             new
             {
@@ -220,7 +220,8 @@ public class AccountEndpointsTests
         const decimal paymentAmount = 200m;
 
         // Step 3: Cashier makes a payment of 200.
-        var response = await client.PostAsJsonAsync(
+        var response = await PostAsJsonWithIdempotencyKeyAsync(
+            client,
             $"/api/accounts/{account.Id}/payments",
             new
             {
@@ -251,7 +252,6 @@ public class AccountEndpointsTests
         Assert.Equal(300m, updatedAccount.Balance);
     }
 
-
     [Fact]
     public async Task Payment_WithInsufficientBalance_IsRejected()
     {
@@ -269,7 +269,8 @@ public class AccountEndpointsTests
             _factory,
             "cashier@acme.test");
 
-        var response = await client.PostAsJsonAsync(
+        var response = await PostAsJsonWithIdempotencyKeyAsync(
+            client,
             $"/api/accounts/{account.Id}/payments",
             new
             {
@@ -306,7 +307,8 @@ public class AccountEndpointsTests
             _factory,
             "cashier@acme.test");
 
-        var response = await client.PostAsJsonAsync(
+        var response = await PostAsJsonWithIdempotencyKeyAsync(
+            client,
             $"/api/accounts/{account.Id}/deposits",
             new
             {
@@ -336,7 +338,8 @@ public class AccountEndpointsTests
             _factory,
             "cashier@acme.test");
 
-        var response = await client.PostAsJsonAsync(
+        var response = await PostAsJsonWithIdempotencyKeyAsync(
+            client,
             $"/api/accounts/{Guid.NewGuid()}/deposits",
             new
             {
@@ -345,6 +348,25 @@ public class AccountEndpointsTests
             });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage>
+        PostAsJsonWithIdempotencyKeyAsync(
+            HttpClient client,
+            string url,
+            object body)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            url);
+
+        request.Headers.Add(
+            "Idempotency-Key",
+            Guid.NewGuid().ToString());
+
+        request.Content = JsonContent.Create(body);
+
+        return await client.SendAsync(request);
     }
 
     private async Task<AccountResponse> CreateTestAccountAsync(
@@ -400,7 +422,6 @@ public class AccountEndpointsTests
         public string? Description { get; set; }
         public DateTime CreatedAt { get; set; }
     }
-
 
     [Fact]
     public async Task Admin_CanSearchAccountsByName_CaseInsensitive()
@@ -472,7 +493,8 @@ public class AccountEndpointsTests
         // Create three transactions.
         foreach (var amount in new[] { 100m, 200m, 300m })
         {
-            var response = await client.PostAsJsonAsync(
+            var response = await PostAsJsonWithIdempotencyKeyAsync(
+                client,
                 $"/api/accounts/{account.Id}/deposits",
                 new
                 {
@@ -553,5 +575,4 @@ public class AccountEndpointsTests
         public int TotalCount { get; set; }
         public int TotalPages { get; set; }
     }
-
 }

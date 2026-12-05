@@ -8,6 +8,9 @@ using Microsoft.EntityFrameworkCore;
 using DepositLedger.Application.Common.Exceptions;
 using Microsoft.Extensions.Logging;
 using DepositLedger.Application.Common.Models;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace DepositLedger.Infrastructure.Services;
 
@@ -58,9 +61,22 @@ public class TransactionService : ITransactionService
         };
     }
 
+    
+    public Task<Result<LedgerTransaction>> CreateTransactionAsync(
+        CreateTransactionRequest request,
+        CancellationToken cancellationToken)
+    {
+        // Preserve existing callers that do not use the API idempotency feature.
+        return CreateTransactionAsync(
+            request,
+            idempotencyKey: null,
+            cancellationToken);
+    }
+
     public async Task<Result<LedgerTransaction>> CreateTransactionAsync(
-    CreateTransactionRequest request,
-    CancellationToken cancellationToken)
+        CreateTransactionRequest request,
+        string? idempotencyKey,
+        CancellationToken cancellationToken)
     {
         var tenantId = _currentTenant.TenantId;
         var userId = _currentUser.UserId;
@@ -70,6 +86,18 @@ public class TransactionService : ITransactionService
             return Result<LedgerTransaction>.Failure(
                 "Authenticated user or tenant could not be identified.",
                 "UNAUTHENTICATED");
+        }
+
+        if (idempotencyKey is not null)
+        {
+            idempotencyKey = idempotencyKey.Trim();
+
+            if (idempotencyKey.Length == 0 || idempotencyKey.Length > 128)
+            {
+                return Result<LedgerTransaction>.Failure(
+                    "Idempotency-Key must contain between 1 and 128 characters.",
+                    "INVALID_IDEMPOTENCY_KEY");
+            }
         }
 
         if (request.Amount <= 0)
@@ -85,6 +113,41 @@ public class TransactionService : ITransactionService
             return Result<LedgerTransaction>.Failure(
                 "Only Deposit and Payment are supported. Use the transfer endpoint for transfers.",
                 "INVALID_TRANSACTION_TYPE");
+        }
+
+        var requestHash = idempotencyKey is null
+            ? null
+            : CreateRequestHash(request);
+
+        if (idempotencyKey is not null)
+        {
+            var existingRecord = await _dbContext.IdempotencyRecords
+                .AsNoTracking()
+                .Include(record => record.Transaction)
+                .FirstOrDefaultAsync(
+                    record => record.Key == idempotencyKey,
+                    cancellationToken);
+
+            if (existingRecord is not null &&
+                existingRecord.ExpiresAt > DateTime.UtcNow)
+            {
+                if (existingRecord.RequestHash != requestHash)
+                {
+                    return Result<LedgerTransaction>.Failure(
+                        "This idempotency key has already been used with a different request.",
+                        "IDEMPOTENCY_KEY_REUSED");
+                }
+
+                return Result<LedgerTransaction>.Success(
+                    existingRecord.Transaction);
+            }
+
+            if (existingRecord is not null)
+            {
+                await _dbContext.IdempotencyRecords
+                    .Where(record => record.Id == existingRecord.Id)
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
         }
 
         var account = await _dbContext.Accounts
@@ -138,6 +201,21 @@ public class TransactionService : ITransactionService
 
         _dbContext.Transactions.Add(transaction);
 
+        if (idempotencyKey is not null)
+        {
+            _dbContext.IdempotencyRecords.Add(new IdempotencyRecord
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                Key = idempotencyKey,
+                RequestHash = requestHash!,
+                TransactionId = transaction.Id,
+                Transaction = transaction,
+                CreatedAt = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddHours(24)
+            });
+        }
+
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -152,6 +230,7 @@ public class TransactionService : ITransactionService
 
             return Result<LedgerTransaction>.Success(transaction);
         }
+        
         catch (DbUpdateConcurrencyException exception)
         {
             _logger.LogWarning(
@@ -160,11 +239,87 @@ public class TransactionService : ITransactionService
                 account.Id,
                 tenantId.Value);
 
+            // A concurrent request using the same idempotency key
+            // may already have completed successfully.
+            if (idempotencyKey is not null)
+            {
+                _dbContext.ChangeTracker.Clear();
+
+                var existingRecord = await _dbContext.IdempotencyRecords
+                    .AsNoTracking()
+                    .Include(record => record.Transaction)
+                    .FirstOrDefaultAsync(
+                        record => record.Key == idempotencyKey,
+                        cancellationToken);
+
+                if (existingRecord is not null &&
+                    existingRecord.ExpiresAt > DateTime.UtcNow)
+                {
+                    if (existingRecord.RequestHash != requestHash)
+                    {
+                        return Result<LedgerTransaction>.Failure(
+                            "This idempotency key has already been used with a different request.",
+                            "IDEMPOTENCY_KEY_REUSED");
+                    }
+
+                    return Result<LedgerTransaction>.Success(
+                        existingRecord.Transaction);
+                }
+            }
+
             return Result<LedgerTransaction>.Failure(
                 "The account balance was modified by another transaction. Please refresh and try again.",
                 "CONCURRENCY_CONFLICT");
         }
+
+        catch (DbUpdateException) when (idempotencyKey is not null)
+        {
+            // A concurrent request may have inserted the same unique key.
+            // Reload after clearing entities left in the failed change tracker.
+            _dbContext.ChangeTracker.Clear();
+
+            var existingRecord = await _dbContext.IdempotencyRecords
+                .AsNoTracking()
+                .Include(record => record.Transaction)
+                .FirstOrDefaultAsync(
+                    record => record.Key == idempotencyKey,
+                    cancellationToken);
+
+            if (existingRecord is null ||
+                existingRecord.ExpiresAt <= DateTime.UtcNow)
+            {
+                throw;
+            }
+
+            if (existingRecord.RequestHash != requestHash)
+            {
+                return Result<LedgerTransaction>.Failure(
+                    "This idempotency key has already been used with a different request.",
+                    "IDEMPOTENCY_KEY_REUSED");
+            }
+
+            return Result<LedgerTransaction>.Success(
+                existingRecord.Transaction);
+        }
     }
+
+    private static string CreateRequestHash(
+        CreateTransactionRequest request)
+    {
+        var canonicalRequest = JsonSerializer.Serialize(new
+        {
+            request.AccountId,
+            Type = (int)request.Type,
+            request.Amount,
+            request.Description
+        });
+
+        var hash = SHA256.HashData(
+            Encoding.UTF8.GetBytes(canonicalRequest));
+
+        return Convert.ToHexString(hash);
+    }
+
 
     public async Task<Result> TransferAsync(
     TransferTransactionRequest request,

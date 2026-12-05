@@ -48,13 +48,13 @@ public static class DatabaseSeeder
         {
             // Acme users
             CreateUser(acmeId, "admin@acme.test", "AcmeAdmin!123", UserRole.Admin),
-            CreateUser(acmeId, "cashier1@acme.test", "AcmeCashier1!123", UserRole.Cashier),
+            CreateUser(acmeId, "cashier@acme.test", "AcmeCashier!123", UserRole.Cashier),
             CreateUser(acmeId, "cashier2@acme.test", "AcmeCashier2!123", UserRole.Cashier),
             CreateUser(acmeId, "cashier3@acme.test", "AcmeCashier3!123", UserRole.Cashier),
 
             // Globex users
             CreateUser(globexId, "admin@globex.test", "GlobexAdmin!123", UserRole.Admin),
-            CreateUser(globexId, "cashier1@globex.test", "GlobexCashier1!123", UserRole.Cashier),
+            CreateUser(globexId, "cashier@globex.test", "GlobexCashier!123", UserRole.Cashier),
             CreateUser(globexId, "cashier2@globex.test", "GlobexCashier2!123", UserRole.Cashier),
             CreateUser(globexId, "cashier3@globex.test", "GlobexCashier3!123", UserRole.Cashier)
         };

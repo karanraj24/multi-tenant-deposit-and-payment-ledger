@@ -18,6 +18,11 @@ public interface ITransactionService
         CreateTransactionRequest request,
         CancellationToken cancellationToken);
 
+    Task<Result<LedgerTransaction>> CreateTransactionAsync(
+        CreateTransactionRequest request,
+        string idempotencyKey,
+        CancellationToken cancellationToken);
+
     Task<Result> TransferAsync(
         TransferTransactionRequest request,
         CancellationToken cancellationToken);

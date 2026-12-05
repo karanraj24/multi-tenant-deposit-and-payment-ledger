@@ -20,54 +20,63 @@ public class AuthController : ControllerBase
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await _authenticationService.LoginAsync(
+        var result = await _authenticationService.LoginAsync(
             request,
             cancellationToken);
 
-        if (response is null)
+        if (!result.IsSuccess)
         {
+            if (result.ErrorCode == "ACCOUNT_LOCKED")
+            {
+                return StatusCode(StatusCodes.Status423Locked, new
+                {
+                    message = result.Error
+                });
+            }
+
             return Unauthorized(new
             {
-                message = "Invalid email or password."
+                message = result.Error
             });
         }
 
-        return Ok(response);
+        return Ok(result.Data);
     }
+
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh(
-    [FromBody] RefreshTokenRequest request,
-    CancellationToken cancellationToken)
+        [FromBody] RefreshTokenRequest request,
+        CancellationToken cancellationToken)
     {
-        var response = await _authenticationService.RefreshAsync(
+        var result = await _authenticationService.RefreshAsync(
             request,
             cancellationToken);
 
-        if (response is null)
+        if (!result.IsSuccess)
         {
             return Unauthorized(new
             {
-                message = "Invalid or expired refresh token."
+                message = result.Error
             });
         }
 
-        return Ok(response);
+        return Ok(result.Data);
     }
 
     [HttpPost("logout")]
-public async Task<IActionResult> Logout(
+    public async Task<IActionResult> Logout(
     [FromBody] RefreshTokenRequest request,
     CancellationToken cancellationToken)
     {
-        var success = await _authenticationService.LogoutAsync(
+        var result = await _authenticationService.LogoutAsync(
             request,
             cancellationToken);
 
-        if (!success)
+        if (!result.IsSuccess)
         {
             return Unauthorized(new
             {
-                message = "Invalid refresh token."
+                message = result.Error
             });
         }
 

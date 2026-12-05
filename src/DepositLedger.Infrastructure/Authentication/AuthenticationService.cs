@@ -77,6 +77,10 @@ public class AuthenticationService : IAuthenticationService
             {
                 user.LockoutUntil = DateTime.UtcNow.Add(LockoutDuration);
                 user.FailedLoginAttempts = 0;
+                _logger.LogInformation(
+                    "User {UserId} successfully authenticated. Tenant: {TenantId}.",
+                    user.Id,
+                    user.TenantId);
             }
             if (user.FailedLoginAttempts == 0 &&
                 user.LockoutUntil.HasValue)
@@ -94,10 +98,6 @@ public class AuthenticationService : IAuthenticationService
                     user.FailedLoginAttempts);
             }
             await _context.SaveChangesAsync(cancellationToken);
-            _logger.LogInformation(
-                "User {UserId} successfully authenticated. Tenant: {TenantId}.",
-                user.Id,
-                user.TenantId);
             return null;
         }
 
@@ -122,6 +122,10 @@ public class AuthenticationService : IAuthenticationService
         _context.RefreshTokens.Add(refreshTokenEntity);
 
         await _context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation(
+            "User {UserId} successfully logged in. Tenant: {TenantId}.",
+            user.Id,
+            user.TenantId);
 
         return new LoginResponse
         {
@@ -232,9 +236,6 @@ public class AuthenticationService : IAuthenticationService
 
             await transaction.CommitAsync(cancellationToken);
 
-            _logger.LogInformation(
-                "Access and refresh tokens successfully renewed for user {UserId}.",
-                existingToken.UserId);
 
             return null;
         }
@@ -246,6 +247,9 @@ public class AuthenticationService : IAuthenticationService
 
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        _logger.LogInformation(
+            "Access and refresh tokens successfully renewed for user {UserId}.",
+            existingToken.UserId);
 
         return new RefreshTokenResponse
         {

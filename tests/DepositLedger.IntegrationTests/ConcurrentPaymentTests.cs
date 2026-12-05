@@ -26,6 +26,9 @@ public class ConcurrentPaymentTests
         var rejectedPayments = 0;
         var concurrencyConflicts = 0;
 
+        var failureCodes =
+            new System.Collections.Concurrent.ConcurrentBag<string>();
+
         // Act
         var requests = Enumerable.Range(0, requestCount)
             .Select(async _ =>
@@ -52,6 +55,9 @@ public class ConcurrentPaymentTests
                 {
                     Interlocked.Increment(ref rejectedPayments);
 
+                    failureCodes.Add(
+                        result.ErrorCode ?? "NO_ERROR_CODE");
+
                     if (result.ErrorCode == "CONCURRENCY_CONFLICT")
                     {
                         Interlocked.Increment(ref concurrencyConflicts);
@@ -75,9 +81,15 @@ public class ConcurrentPaymentTests
 
         Assert.True(
             concurrencyConflicts > 0,
-            "At least one genuine concurrency conflict should occur.");
+            $"Expected at least one genuine concurrency conflict. " +
+            $"Successful: {successfulPayments}, " +
+            $"Rejected: {rejectedPayments}, " +
+            $"Conflicts: {concurrencyConflicts}, " +
+            $"Failure codes: {string.Join(", ", failureCodes)}");
 
-        Assert.True(finalAccount.Balance >= 0);
+        Assert.True(
+            finalAccount.Balance >= 0,
+            $"Account balance became negative: {finalAccount.Balance}");
 
         Assert.Equal(
             openingBalance - (successfulPayments * paymentAmount),

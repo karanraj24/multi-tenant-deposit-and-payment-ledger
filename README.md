@@ -203,7 +203,7 @@ Detailed API documentation, including available endpoints, authentication requir
 - Handles validation errors, missing resources, and concurrency conflicts with appropriate HTTP status codes.
 - Avoids exposing internal exception details to API consumers.
 
-### Logging
+### Logging - /Projects/DepositLedger/src/DepositLedger.Api/logs
 - Implemented structured logging using Serilog.
 - Logs are written to the console and daily rolling files.
 - Added HTTP request logging and application-level logs for authentication and transaction activities.

@@ -1,233 +1,80 @@
-# Multi-Tenant Deposit and Payment Ledger API
-
-A secure, multi-tenant REST API built with ASP.NET Core and C# to manage customer accounts, deposits, payments, and inter-account transfers.
-
-The system is designed to support multiple organizations while ensuring tenant data isolation, transaction consistency, and reliable handling of concurrent requests.
-
-## Project Overview
-
-| Detail | Description |
-|---|---|
-| Project Type | ASP.NET Core Web API |
-| Framework | .NET 8 |
-| Architecture | Clean Architecture-inspired Modular Monolith |
-| Database | SQLite In-Memory |
-| ORM | Entity Framework Core |
-| Authentication | JWT + Refresh Tokens |
-| Testing | xUnit |
-
-## Project Status
-
-**Current milestone:** Initial project setup and GitHub synchronization.
-
-- [x] Create .NET solution and project structure
-- [x] Configure project references
-- [x] Initialize local Git repository
-- [x] Configure `.gitignore`
-- [x] Configure GitHub remote repository
-- [x] Fetch and merge the initial GitHub repository commit
-- [ ] Commit and push the initial application structure
-- [ ] Configure Entity Framework Core and SQLite in-memory database
-- [ ] Implement authentication and refresh token rotation
-- [ ] Implement role-based authorization
-- [ ] Implement centralized tenant isolation
-- [ ] Implement account management
-- [ ] Implement deposits and payments
-- [ ] Implement idempotency
-- [ ] Implement atomic account transfers
-- [ ] Implement optimistic concurrency handling
-- [ ] Add unit and integration tests
-- [ ] Complete security and documentation review
-
-## Architecture
-
-The solution follows a Clean Architecture-inspired structure to maintain separation of concerns.
-
-```text
-DepositLedger/
-├── src/
-│   ├── DepositLedger.Api/
-│   ├── DepositLedger.Application/
-│   ├── DepositLedger.Domain/
-│   └── DepositLedger.Infrastructure/
-├── tests/
-│   ├── DepositLedger.UnitTests/
-│   └── DepositLedger.IntegrationTests/
-├── docs/
-│   └── decisions/
-├── README.md
-├── AI_USAGE.md
-└── DepositLedger.sln
-```
-
-### Project Responsibilities
-
-- **API:** HTTP endpoints, middleware, authentication configuration, and dependency injection.
-- **Application:** Use cases, business workflows, validation, and application contracts.
-- **Domain:** Core entities, business rules, and domain logic.
-- **Infrastructure:** Entity Framework Core, database configuration, and persistence implementations.
-- **Unit Tests:** Domain and application logic testing.
-- **Integration Tests:** API, database, authentication, and tenant isolation testing.
-
-## Technology Stack
-
-- C#
-- ASP.NET Core Web API
-- .NET 8
-- Entity Framework Core
-- SQLite In-Memory Database
-- JWT Authentication and Refresh Tokens
-- xUnit
-- Swagger / OpenAPI
-
-## GitHub Repository
-
-Repository: https://github.com/karanraj24/multi-tenant-deposit-and-payment-ledger
-
-Development will follow an incremental Git workflow:
-
-- `main` will contain stable, integrated code.
-- Features will be developed using short-lived feature branches.
-- Changes will be reviewed and merged through pull requests.
-- Commits will follow Conventional Commits naming conventions.
-
-Example:
-
-```text
-feature/project-setup
-feature/auth
-feature/tenancy
-feature/accounts
-feature/ledger
-feature/transfers
-feature/concurrency
-```
-
-## Getting Started
-
-Prerequisites:
-
-- .NET 8 SDK or later
-- Visual Studio Code or another C# IDE
-- Git
-
-Build the solution:
+### Run the Application
 
 ```bash
+cd ~/Projects/DepositLedger
+
+dotnet restore
 dotnet build
+
+DOTNET_ENVIRONMENT=Development ASPNETCORE_ENVIRONMENT=Development \
+dotnet run --no-launch-profile \
+--project src/DepositLedger.Api \
+--urls http://localhost:5031
 ```
 
-Run the API:
+- API: http://localhost:5031
+- Swagger UI: http://localhost:5031/swagger
+
+### Run Tests
+
+Run all tests:
 
 ```bash
-dotnet run --project src/DepositLedger.Api
+dotnet test DepositLedger.sln
 ```
 
-Run automated tests:
+Run integration tests only:
 
 ```bash
-dotnet test
+dotnet test tests/DepositLedger.IntegrationTests
+```
+### Build Environment Note (macOS / VS Code)
+
+If the build reports an error involving:
+
+`Microsoft.NET.ProjectData.Tasks.WriteProjectDataSliceTask` and `System.Runtime, Version=10.0.0.0`
+
+This may be caused by a compatibility issue with the VS Code C# Dev Kit MSBuild integration.
+
+Run the build from a terminal using:
+
+```bash
+unset CustomAfterMicrosoftCommonTargets
+unset CustomAfterMicrosoftCommonCrossTargetingTargets
+
+dotnet restore
+dotnet build DepositLedger.sln
 ```
 
-Detailed setup instructions and seeded test credentials will be added as the corresponding features are implemented.
+Then start the API:
 
-## Security and Engineering Considerations
+```bash
+DOTNET_ENVIRONMENT=Development ASPNETCORE_ENVIRONMENT=Development \
+dotnet run --no-launch-profile \
+--project src/DepositLedger.Api \
+--urls http://localhost:5031
+```
 
-The implementation will address:
+This workaround removes the custom MSBuild target overrides from the current terminal session. It does not change the project configuration.
 
-- JWT validation and refresh token rotation.
-- Secure password hashing.
-- Role- and permission-based authorization.
-- Centralized tenant isolation.
-- Parameterized database queries.
-- Idempotent deposit and payment operations.
-- Atomic transfers and optimistic concurrency.
-- Centralized exception handling and structured logging.
+### Seeded Tenants and Demo Users
 
-Implementation details and verified security decisions will be documented as development progresses.
+The application automatically seeds two tenants with sample accounts on startup.
 
-### Day 1 – December 3, 2026
+| Tenant | Role | Email | Demo Password |
+|---|---|---|---|
+| Acme | Admin | admin@acme.test | AcmeAdmin!123 |
+| Acme | Cashier | cashier@acme.test | AcmeCashier!123 |
+| Globex | Admin | admin@globex.test | GlobexAdmin!123 |
+| Globex | Cashier | cashier@globex.test | GlobexCashier!123 |
 
-Completed Work
+Additional cashier accounts are also seeded:
 
-1. Project Setup
+- Acme: `cashier2@acme.test`, `cashier3@acme.test`
+- Globex: `cashier2@globex.test`, `cashier3@globex.test`
 
-Created the .NET solution using a layered architecture (API, Application, Domain, Infrastructure).
+Their demo passwords follow the same naming pattern, for example `AcmeCashier2!123`.
 
-Created separate Unit Test and Integration Test projects.
+**Demo data:** 2 tenants and 16 sample accounts (8 per tenant).
 
-Configured project references and GitHub repository.
-
-Established a feature-branch and pull-request workflow.
-
-2. Database Setup
-
-Integrated Entity Framework Core with SQLite in-memory.
-
-Configured a shared-cache connection to keep the database alive during application execution.
-
-Created initial domain entities: Tenant, User, and Account.
-
-Added Fluent API configurations for relationships, constraints, and indexes.
-
-3. Database Initialization and Seeding
-
-Implemented database initialization during application startup.
-
-Seeded two sample tenants: Acme and Globex.
-
-Created Admin and Cashier users for each tenant.
-
-Added sample accounts for both tenants.
-
-Implemented PBKDF2 password hashing with individual salts for seeded users.
-
-4. Verification
-
-Successfully built and ran the API.
-
-Verified automatic database and table creation.
-
-Confirmed successful insertion of initial tenant, user, and account records.
-
-### Day 2 – December 4, 2026
-
-- Implemented secure password hashing using PBKDF2 with unique salts.
-- Added login functionality with JWT access-token generation and validation.
-- Implemented failed-login tracking and temporary account lockout.
-- Added role-based authorization for Admin and Cashier roles.
-- Implemented refresh-token generation, hashing, rotation, and reuse detection.
-- Added token-family revocation and logout functionality.
-- Added unit tests for password hashing.
-- Fixed Swagger UI compatibility by upgrading Swashbuckle to 7.3.0.
-- Configured Swagger Bearer authentication support and verified authentication and authorization endpoints.
-- Implemented Deposit and Payment transactions with automatic account balance updates.
-- Added validation for positive amounts and insufficient account balances.
-- Implemented transaction history with optional account filtering.
-- Added tenant-level transaction isolation.
-- Recorded account holder name, performing user ID, and balance before/after each transaction.
-- Restricted transaction endpoints to Admin and Cashier roles.
-- Verified transaction creation, balance updates, history retrieval, and tenant isolation.
--   Implemented Transaction Concurrency and Transfer money from one accoubnt to another
-
-## Logging and Exception Handling
-
-- Implemented structured logging using Serilog.
-- Configured console and daily rolling file logging.
-- Added HTTP request logging.
-- Added authentication and transaction activity logs.
-- Added global exception handling middleware.
-- Unexpected exceptions return standardized ProblemDetails responses.
-- Log files are retained for 14 days.
-
-### Log Location
-
-`src/DepositLedger.Api/logs/`
-
-Log files follow the naming convention:
-
-`deposit-ledger-yyyyMMdd.log`
-
-## AI Assistance
-
-AI-assisted development is documented in [AI_USAGE.md](AI_USAGE.md), including tasks, corrections, and verification performed throughout the project.
+**Note:** These are fictional development credentials for demonstration and testing only. The database uses SQLite in-memory storage, so data resets when the application stops.

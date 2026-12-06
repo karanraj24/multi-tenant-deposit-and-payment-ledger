@@ -14,12 +14,12 @@
 
 | Method | Endpoint | Description | Access |
 |---|---|---|---|
-| GET | `/api/accounts` | Retrieve all accounts belonging to the tenant | Admin |
-| GET | `/api/accounts/{id}` | Retrieve account details | Admin |
+| GET | `/api/accounts` | Retrieve all accounts belonging to the tenant | Admin / Cashier|
+| GET | `/api/accounts/{id}` | Retrieve account details | Admin / Cashier |
 | POST | `/api/accounts` | Create a new account | Admin |
 | PUT | `/api/accounts/{id}` | Update account details | Admin |
-| GET | `/api/accounts/search?name={name}` | Search accounts by account holder name | Admin |
-| GET | `/api/accounts/{id}/transactions` | Retrieve paginated account transaction history | Admin |
+| GET | `/api/accounts/search?name={name}` | Search accounts by account holder name | Admin / Cashier|
+| GET | `/api/accounts/{id}/transactions` | Retrieve paginated account transaction history | Admin / Cashier|
 
 ### 3. Deposit and Payment APIs
 

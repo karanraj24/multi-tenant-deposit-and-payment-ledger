@@ -1,232 +1,269 @@
-# Multi-Tenant Deposit and Payment Ledger API
+### Run the Application
 
-A secure, multi-tenant REST API built with ASP.NET Core and C# to manage customer accounts, deposits, payments, and inter-account transfers.
+```bash
+cd ~/Projects/DepositLedger
 
-The system is designed to support multiple organizations while ensuring tenant data isolation, transaction consistency, and reliable handling of concurrent requests.
+dotnet restore
+dotnet build
 
-## Project Overview
+DOTNET_ENVIRONMENT=Development ASPNETCORE_ENVIRONMENT=Development \
+dotnet run --no-launch-profile \
+--project src/DepositLedger.Api \
+--urls http://localhost:5031
+```
 
-| Detail | Description |
-|---|---|
-| Project Type | ASP.NET Core Web API |
-| Framework | .NET 8 |
-| Architecture | Clean Architecture-inspired Modular Monolith |
-| Database | SQLite In-Memory |
-| ORM | Entity Framework Core |
-| Authentication | JWT + Refresh Tokens |
-| Testing | xUnit |
+- API: http://localhost:5031
+- Swagger UI: http://localhost:5031/swagger
 
-## Project Status
+### Run Tests
 
-**Current milestone:** Initial project setup and GitHub synchronization.
+Run all tests:
 
-- [x] Create .NET solution and project structure
-- [x] Configure project references
-- [x] Initialize local Git repository
-- [x] Configure `.gitignore`
-- [x] Configure GitHub remote repository
-- [x] Fetch and merge the initial GitHub repository commit
-- [ ] Commit and push the initial application structure
-- [ ] Configure Entity Framework Core and SQLite in-memory database
-- [ ] Implement authentication and refresh token rotation
-- [ ] Implement role-based authorization
-- [ ] Implement centralized tenant isolation
-- [ ] Implement account management
-- [ ] Implement deposits and payments
-- [ ] Implement idempotency
-- [ ] Implement atomic account transfers
-- [ ] Implement optimistic concurrency handling
-- [ ] Add unit and integration tests
-- [ ] Complete security and documentation review
+```bash
+dotnet test DepositLedger.sln
+```
 
-## Architecture
+Run integration tests only:
 
-The solution follows a Clean Architecture-inspired structure to maintain separation of concerns.
+```bash
+dotnet test tests/DepositLedger.IntegrationTests
+```
+### Build Environment Note (macOS / VS Code)
+
+If the build reports an error involving:
+
+`Microsoft.NET.ProjectData.Tasks.WriteProjectDataSliceTask` and `System.Runtime, Version=10.0.0.0`
+
+This may be caused by a compatibility issue with the VS Code C# Dev Kit MSBuild integration.
+
+Run the build from a terminal using:
+
+```bash
+unset CustomAfterMicrosoftCommonTargets
+unset CustomAfterMicrosoftCommonCrossTargetingTargets
+
+dotnet restore
+dotnet build DepositLedger.sln
+```
+
+Then start the API:
+
+```bash
+DOTNET_ENVIRONMENT=Development ASPNETCORE_ENVIRONMENT=Development \
+dotnet run --no-launch-profile \
+--project src/DepositLedger.Api \
+--urls http://localhost:5031
+```
+
+This workaround removes the custom MSBuild target overrides from the current terminal session. It does not change the project configuration.
+
+### Seeded Tenants and Demo Users
+
+The application automatically seeds two tenants with sample accounts on startup.
+
+| Tenant | Role | Email | Demo Password |
+|---|---|---|---|
+| Acme | Admin | admin@acme.test | AcmeAdmin!123 |
+| Acme | Cashier | cashier@acme.test | AcmeCashier!123 |
+| Globex | Admin | admin@globex.test | GlobexAdmin!123 |
+| Globex | Cashier | cashier@globex.test | GlobexCashier!123 |
+
+Additional cashier accounts are also seeded:
+
+- Acme: `cashier2@acme.test`, `cashier3@acme.test`
+- Globex: `cashier2@globex.test`, `cashier3@globex.test`
+
+Their demo passwords follow the same naming pattern, for example `AcmeCashier2!123`.
+
+**Demo data:** 2 tenants and 16 sample accounts (8 per tenant).
+
+**Note:** These are fictional development credentials for demonstration and testing only. The database uses SQLite in-memory storage, so data resets when the application stops.
+
+
+## Architecture Overview
+
+The project follows a **Clean Architecture-inspired Modular Monolith** structure.
 
 ```text
 DepositLedger/
 ├── src/
 │   ├── DepositLedger.Api/
+│   │   ├── Controllers/
+│   │   │   ├── AccountsController.cs
+│   │   │   ├── AuthController.cs
+│   │   │   ├── TestAuthController.cs
+│   │   │   └── TransactionsController.cs
+│   │   ├── Middleware/
+│   │   │   └── ExceptionHandlingMiddleware.cs
+│   │   ├── Services/
+│   │   │   ├── CurrentTenant.cs
+│   │   │   └── CurrentUser.cs
+│   │   ├── Properties/
+│   │   │   └── launchSettings.json
+│   │   ├── Program.cs
+│   │   ├── appsettings.json
+│   │   └── appsettings.Development.json
+│   │
 │   ├── DepositLedger.Application/
+│   │   ├── Accounts/
+│   │   │   ├── DTOs/
+│   │   │   └── Interfaces/
+│   │   ├── Authentication/
+│   │   │   ├── DTOs/
+│   │   │   └── Interfaces/
+│   │   ├── Common/
+│   │   │   ├── Exceptions/
+│   │   │   ├── Interfaces/
+│   │   │   └── Models/
+│   │   └── Transactions/
+│   │       ├── DTOs/
+│   │       └── Interfaces/
+│   │
 │   ├── DepositLedger.Domain/
+│   │   ├── Entities/
+│   │   └── Enums/
+│   │
 │   └── DepositLedger.Infrastructure/
+│       ├── Authentication/
+│       ├── Data/
+│       │   ├── Configurations/
+│       │   └── Initialization/
+│       └── Services/
+│
 ├── tests/
 │   ├── DepositLedger.UnitTests/
+│   │   └── Authentication/
 │   └── DepositLedger.IntegrationTests/
-├── docs/
-│   └── decisions/
+│
+├── DepositLedger.sln
 ├── README.md
+├── PROGRESS.md
 ├── AI_USAGE.md
-└── DepositLedger.sln
+└── .gitignore
 ```
 
-### Project Responsibilities
+- **API:** Handles HTTP requests, controllers, authentication, middleware, and dependency injection.
+- **Application:** Contains business use cases, service interfaces, DTOs, and application workflows.
+- **Domain:** Defines core entities, enums, and business rules.
+- **Infrastructure:** Implements database access, EF Core configurations, authentication services, and persistence.
+- **Unit Tests:** Validate individual components and business logic.
+- **Integration Tests:** Verify API endpoints and interactions with the database.
+- Dependencies are organized to keep business logic separate from infrastructure concerns.
+- Entity Framework Core manages persistence using SQLite in-memory storage.
+- JWT authentication and role-based authorization protect API operations.
+- Tenant-aware data access helps isolate each organization's accounts and transactions.
 
-- **API:** HTTP endpoints, middleware, authentication configuration, and dependency injection.
-- **Application:** Use cases, business workflows, validation, and application contracts.
-- **Domain:** Core entities, business rules, and domain logic.
-- **Infrastructure:** Entity Framework Core, database configuration, and persistence implementations.
-- **Unit Tests:** Domain and application logic testing.
-- **Integration Tests:** API, database, authentication, and tenant isolation testing.
+## API References and Functionality of all APIs
 
-## Technology Stack
+Detailed API documentation, including available endpoints, authentication requirements, request headers, and JSON request examples, is available in [API Reference](API_REFERENCE.md).
 
-- C#
-- ASP.NET Core Web API
-- .NET 8
-- Entity Framework Core
-- SQLite In-Memory Database
-- JWT Authentication and Refresh Tokens
-- xUnit
-- Swagger / OpenAPI
+## Key Technical Decisions
 
-## GitHub Repository
+### 1. JWT vs. Opaque Tokens
+- Chose JWT access tokens for stateless authentication and API authorization.
+- Tokens contain user identity, tenant ID, and role claims.
+- Refresh tokens are generated separately, stored securely as hashes, and rotated during renewal.
+- This avoids requiring a database lookup for every access-token validation.
 
-Repository: https://github.com/karanraj24/multi-tenant-deposit-and-payment-ledger
+### 2. Tenant Isolation
+- Each user and account belongs to a specific tenant.
+- Tenant identity is obtained from the authenticated user's claims.
+- Tenant-aware database queries restrict access to records belonging to the current tenant.
+- Services validate tenant ownership before performing account and transaction operations.
+- This prevents users from accessing another organization's data through API requests.
 
-Development will follow an incremental Git workflow:
+### 3. Concurrency Handling
+- Implemented optimistic concurrency using a version token on each account.
+- Account versions are checked during updates to detect conflicting changes.
+- Database concurrency exceptions are handled and returned as HTTP 409 Conflict.
+- Deposits and payments use idempotency keys to prevent duplicate processing during retries.
+- Transfers use database transactions to ensure debit and credit operations succeed or fail together.
+- Integration tests cover concurrent payments and simultaneous transfers.
 
-- `main` will contain stable, integrated code.
-- Features will be developed using short-lived feature branches.
-- Changes will be reviewed and merged through pull requests.
-- Commits will follow Conventional Commits naming conventions.
+### 4. Database Choice
+- Chose EF Core with SQLite in-memory storage.
+- Used a named shared in-memory database with `Cache=Shared` and a persistent open connection to keep the database available while the application runs.
+- SQLite executes real SQL statements, making database behaviour and SQL injection risks more representative than EF Core InMemory.
+- EF Core LINQ queries and parameterized operations are used for database access.
+- Before production deployment, SQL injection testing should also be performed against the intended production database engine.
 
-Example:
+### 5. Concurrency Strategy: Optimistic vs. Pessimistic Locking
 
-```text
-feature/project-setup
-feature/auth
-feature/tenancy
-feature/accounts
-feature/ledger
-feature/transfers
-feature/concurrency
-```
+- Chose optimistic concurrency because account conflicts are expected to be relatively infrequent, avoiding the overhead of holding database locks during normal operations.
+- Account version tokens detect conflicting updates. Conflicts are handled with HTTP 409 Conflict rather than silently overwriting balances.
+- Pessimistic locking was not selected because it can increase lock contention and reduce throughput when transactions compete for the same accounts.
+- With PostgreSQL, the application could retain optimistic concurrency using version tokens or use row-level locking with `SELECT ... FOR UPDATE` for critical operations such as transfers.
+- The choice would depend on transaction contention and performance testing under realistic workloads.
 
-## Getting Started
+## Exception Handling, Logging and Security
 
-Prerequisites:
+### Exception Handling
+- Implemented centralized exception handling using custom middleware.
+- Returns consistent error responses using ProblemDetails.
+- Handles validation errors, missing resources, and concurrency conflicts with appropriate HTTP status codes.
+- Avoids exposing internal exception details to API consumers.
 
-- .NET 8 SDK or later
-- Visual Studio Code or another C# IDE
-- Git
-
-Build the solution:
-
-```bash
-dotnet build
-```
-
-Run the API:
-
-```bash
-dotnet run --project src/DepositLedger.Api
-```
-
-Run automated tests:
-
-```bash
-dotnet test
-```
-
-Detailed setup instructions and seeded test credentials will be added as the corresponding features are implemented.
-
-## Security and Engineering Considerations
-
-The implementation will address:
-
-- JWT validation and refresh token rotation.
-- Secure password hashing.
-- Role- and permission-based authorization.
-- Centralized tenant isolation.
-- Parameterized database queries.
-- Idempotent deposit and payment operations.
-- Atomic transfers and optimistic concurrency.
-- Centralized exception handling and structured logging.
-
-Implementation details and verified security decisions will be documented as development progresses.
-
-### Day 1 – December 3, 2026
-
-Completed Work
-
-1. Project Setup
-
-Created the .NET solution using a layered architecture (API, Application, Domain, Infrastructure).
-
-Created separate Unit Test and Integration Test projects.
-
-Configured project references and GitHub repository.
-
-Established a feature-branch and pull-request workflow.
-
-2. Database Setup
-
-Integrated Entity Framework Core with SQLite in-memory.
-
-Configured a shared-cache connection to keep the database alive during application execution.
-
-Created initial domain entities: Tenant, User, and Account.
-
-Added Fluent API configurations for relationships, constraints, and indexes.
-
-3. Database Initialization and Seeding
-
-Implemented database initialization during application startup.
-
-Seeded two sample tenants: Acme and Globex.
-
-Created Admin and Cashier users for each tenant.
-
-Added sample accounts for both tenants.
-
-Implemented PBKDF2 password hashing with individual salts for seeded users.
-
-4. Verification
-
-Successfully built and ran the API.
-
-Verified automatic database and table creation.
-
-Confirmed successful insertion of initial tenant, user, and account records.
-
-### Day 2 – December 4, 2026
-
-- Implemented secure password hashing using PBKDF2 with unique salts.
-- Added login functionality with JWT access-token generation and validation.
-- Implemented failed-login tracking and temporary account lockout.
-- Added role-based authorization for Admin and Cashier roles.
-- Implemented refresh-token generation, hashing, rotation, and reuse detection.
-- Added token-family revocation and logout functionality.
-- Added unit tests for password hashing.
-- Fixed Swagger UI compatibility by upgrading Swashbuckle to 7.3.0.
-- Configured Swagger Bearer authentication support and verified authentication and authorization endpoints.
-- Implemented Deposit and Payment transactions with automatic account balance updates.
-- Added validation for positive amounts and insufficient account balances.
-- Implemented transaction history with optional account filtering.
-- Added tenant-level transaction isolation.
-- Recorded account holder name, performing user ID, and balance before/after each transaction.
-- Restricted transaction endpoints to Admin and Cashier roles.
-- Verified transaction creation, balance updates, history retrieval, and tenant isolation.
--   Implemented Transaction Concurrency and Transfer money from one accoubnt to another
-
-## Logging and Exception Handling
-
+### Logging
 - Implemented structured logging using Serilog.
-- Configured console and daily rolling file logging.
-- Added HTTP request logging.
-- Added authentication and transaction activity logs.
-- Added global exception handling middleware.
-- Unexpected exceptions return standardized ProblemDetails responses.
+- Logs are written to the console and daily rolling files.
+- Added HTTP request logging and application-level logs for authentication and transaction activities.
 - Log files are retained for 14 days.
 
-### Log Location
+### Security Implemented
+- JWT-based authentication and role-based authorization.
+- Password hashing using PBKDF2-SHA256 with individual salts.
+- Tenant-aware data isolation.
+- Account lockout after 5 consecutive failed login attempts for 15 minutes.
+- Idempotency protection for deposits and payments.
+- Optimistic concurrency to prevent silent balance overwrites.
+- EF Core parameterized database operations to reduce SQL injection risks.
 
-`src/DepositLedger.Api/logs/`
+### Known Limitations / Out of Scope
+- Multi-factor authentication (MFA).
+- IP-based and distributed rate limiting.
+- Production secrets management and automated key rotation.
+- Database encryption at rest.
+- Centralized security monitoring and external penetration testing.
+- Production infrastructure hardening and deployment configuration.
 
-Log files follow the naming convention:
+## Assumptions and Edge Cases
 
-`deposit-ledger-yyyyMMdd.log`
+### Assumptions
+- Each user belongs to exactly one tenant.
+- Each account belongs to one tenant, and account numbers are unique within that tenant.
+- Only Admin and Cashier roles are required for this assignment.
+- Deposits and payments must have a positive amount.
+- Transfers require two different accounts belonging to the same tenant.
+- Demo users and sample accounts are seeded automatically at startup.
+
+### Edge Cases Handled
+- Reject payments when the account has insufficient funds.
+- Reject transactions with zero or negative amounts.
+- Prevent users from accessing accounts or transactions belonging to another tenant.
+- Reject transfers between the same account or across different tenants.
+- Return HTTP 409 when concurrent account updates conflict.
+- Prevent duplicate deposits and payments using idempotency keys.
+- Return HTTP 409 when an existing idempotency key is reused with different request data.
+- Allow expired idempotency keys to be reused after the 24-hour retention period.
+- Ensure transfers are atomic so debit and credit operations cannot complete independently.
+- Handle invalid credentials and temporarily lock accounts after five consecutive failed login attempts.
+
+## Future Improvements
+
+With more time, I would focus on:
+
+- **Code Quality and Maintainability:** Further separate responsibilities across services and components, refactor large classes, and organize test cases into smaller, focused test classes by feature and scenario. Improve consistency and reduce code duplication to make the codebase easier to maintain and extend.
+- **PostgreSQL:** Migrate from SQLite in-memory to PostgreSQL for production-like persistence.
+- **Performance:** Add caching and optimize database queries for larger datasets.
+- **Security:** Introduce MFA, distributed rate limiting, and production secrets management.
+- **Testing:** Expand unit and integration tests, including security and load testing.
+- **Monitoring:** Add centralized logging, health checks, and application performance monitoring.
+- **Deployment:** Containerize the application using Docker and set up a CI/CD pipeline.
+
+```md
+## Automated Tests Added In The Project
+
+For details about the automated test suites, test scenarios, and execution commands, see [Test Documentation](TESTS.md).
 
 ## AI Assistance
 

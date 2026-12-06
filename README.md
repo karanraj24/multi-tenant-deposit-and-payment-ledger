@@ -260,7 +260,6 @@ With more time, I would focus on:
 - **Monitoring:** Add centralized logging, health checks, and application performance monitoring.
 - **Deployment:** Containerize the application using Docker and set up a CI/CD pipeline.
 
-```md
 ## Automated Tests Added In The Project
 
 For details about the automated test suites, test scenarios, and execution commands, see [Test Documentation](TESTS.md).

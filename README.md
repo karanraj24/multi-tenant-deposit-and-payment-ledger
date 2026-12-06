@@ -243,3 +243,14 @@ DepositLedger/
 - Allow expired idempotency keys to be reused after the 24-hour retention period.
 - Ensure transfers are atomic so debit and credit operations cannot complete independently.
 - Handle invalid credentials and temporarily lock accounts after five consecutive failed login attempts.
+
+## Future Improvements
+
+With more time, I would focus on:
+
+- **PostgreSQL:** Migrate from SQLite in-memory to PostgreSQL for production-like persistence.
+- **Performance:** Add caching and optimize database queries for larger datasets.
+- **Security:** Introduce MFA, distributed rate limiting, and production secrets management.
+- **Testing:** Expand unit and integration tests, including security and load testing.
+- **Monitoring:** Add centralized logging, health checks, and application performance monitoring.
+- **Deployment:** Containerize the application using Docker and set up a CI/CD pipeline.

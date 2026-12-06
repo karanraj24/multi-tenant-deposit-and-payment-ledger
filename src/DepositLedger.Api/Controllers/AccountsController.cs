@@ -27,7 +27,7 @@ public class AccountsController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Policy = "RequireAdmin")]
+    [Authorize(Policy = "CanCreateTransactions")]
     public async Task<IActionResult> GetAccounts(
         CancellationToken cancellationToken)
     {
@@ -47,7 +47,7 @@ public class AccountsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    [Authorize(Policy = "RequireAdmin")]
+    [Authorize(Policy = "CanCreateTransactions")]
     public async Task<IActionResult> GetAccountById(
         Guid id,
         CancellationToken cancellationToken)
@@ -75,7 +75,7 @@ public class AccountsController : ControllerBase
     }
 
     [HttpGet("{id:guid}/transactions")]
-    [Authorize(Policy = "RequireAdmin")]
+    [Authorize(Policy = "CanCreateTransactions")]
     public async Task<IActionResult> GetAccountTransactions(
         Guid id,
         [FromQuery] int page = 1,
@@ -195,7 +195,7 @@ public class AccountsController : ControllerBase
     }
 
     [HttpGet("search")]
-    [Authorize(Policy = "RequireAdmin")]
+    [Authorize(Policy = "CanCreateTransactions")]
     public async Task<IActionResult> SearchAccounts(
         [FromQuery] string name,
         CancellationToken cancellationToken)

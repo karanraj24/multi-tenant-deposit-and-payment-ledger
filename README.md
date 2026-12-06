@@ -190,3 +190,34 @@ DepositLedger/
 - Pessimistic locking was not selected because it can increase lock contention and reduce throughput when transactions compete for the same accounts.
 - With PostgreSQL, the application could retain optimistic concurrency using version tokens or use row-level locking with `SELECT ... FOR UPDATE` for critical operations such as transfers.
 - The choice would depend on transaction contention and performance testing under realistic workloads.
+
+## Exception Handling, Logging and Security
+
+### Exception Handling
+- Implemented centralized exception handling using custom middleware.
+- Returns consistent error responses using ProblemDetails.
+- Handles validation errors, missing resources, and concurrency conflicts with appropriate HTTP status codes.
+- Avoids exposing internal exception details to API consumers.
+
+### Logging
+- Implemented structured logging using Serilog.
+- Logs are written to the console and daily rolling files.
+- Added HTTP request logging and application-level logs for authentication and transaction activities.
+- Log files are retained for 14 days.
+
+### Security Implemented
+- JWT-based authentication and role-based authorization.
+- Password hashing using PBKDF2-SHA256 with individual salts.
+- Tenant-aware data isolation.
+- Account lockout after 5 consecutive failed login attempts for 15 minutes.
+- Idempotency protection for deposits and payments.
+- Optimistic concurrency to prevent silent balance overwrites.
+- EF Core parameterized database operations to reduce SQL injection risks.
+
+### Known Limitations / Out of Scope
+- Multi-factor authentication (MFA).
+- IP-based and distributed rate limiting.
+- Production secrets management and automated key rotation.
+- Database encryption at rest.
+- Centralized security monitoring and external penetration testing.
+- Production infrastructure hardening and deployment configuration.

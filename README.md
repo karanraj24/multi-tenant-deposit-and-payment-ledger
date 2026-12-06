@@ -252,6 +252,7 @@ Detailed API documentation, including available endpoints, authentication requir
 
 With more time, I would focus on:
 
+- **Code Quality and Maintainability:** Further separate responsibilities across services and components, refactor large classes, and organize test cases into smaller, focused test classes by feature and scenario. Improve consistency and reduce code duplication to make the codebase easier to maintain and extend.
 - **PostgreSQL:** Migrate from SQLite in-memory to PostgreSQL for production-like persistence.
 - **Performance:** Add caching and optimize database queries for larger datasets.
 - **Security:** Introduce MFA, distributed rate limiting, and production secrets management.

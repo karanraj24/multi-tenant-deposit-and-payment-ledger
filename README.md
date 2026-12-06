@@ -182,3 +182,11 @@ DepositLedger/
 - SQLite executes real SQL statements, making database behaviour and SQL injection risks more representative than EF Core InMemory.
 - EF Core LINQ queries and parameterized operations are used for database access.
 - Before production deployment, SQL injection testing should also be performed against the intended production database engine.
+
+### 5. Concurrency Strategy: Optimistic vs. Pessimistic Locking
+
+- Chose optimistic concurrency because account conflicts are expected to be relatively infrequent, avoiding the overhead of holding database locks during normal operations.
+- Account version tokens detect conflicting updates. Conflicts are handled with HTTP 409 Conflict rather than silently overwriting balances.
+- Pessimistic locking was not selected because it can increase lock contention and reduce throughput when transactions compete for the same accounts.
+- With PostgreSQL, the application could retain optimistic concurrency using version tokens or use row-level locking with `SELECT ... FOR UPDATE` for critical operations such as transfers.
+- The choice would depend on transaction contention and performance testing under realistic workloads.

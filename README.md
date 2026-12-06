@@ -221,3 +221,25 @@ DepositLedger/
 - Database encryption at rest.
 - Centralized security monitoring and external penetration testing.
 - Production infrastructure hardening and deployment configuration.
+
+## Assumptions and Edge Cases
+
+### Assumptions
+- Each user belongs to exactly one tenant.
+- Each account belongs to one tenant, and account numbers are unique within that tenant.
+- Only Admin and Cashier roles are required for this assignment.
+- Deposits and payments must have a positive amount.
+- Transfers require two different accounts belonging to the same tenant.
+- Demo users and sample accounts are seeded automatically at startup.
+
+### Edge Cases Handled
+- Reject payments when the account has insufficient funds.
+- Reject transactions with zero or negative amounts.
+- Prevent users from accessing accounts or transactions belonging to another tenant.
+- Reject transfers between the same account or across different tenants.
+- Return HTTP 409 when concurrent account updates conflict.
+- Prevent duplicate deposits and payments using idempotency keys.
+- Return HTTP 409 when an existing idempotency key is reused with different request data.
+- Allow expired idempotency keys to be reused after the 24-hour retention period.
+- Ensure transfers are atomic so debit and credit operations cannot complete independently.
+- Handle invalid credentials and temporarily lock accounts after five consecutive failed login attempts.

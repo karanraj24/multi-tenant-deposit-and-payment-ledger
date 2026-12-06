@@ -53,12 +53,10 @@ File: `AccountEndpointsTests.cs`
 - Cashier cannot create an account.
 - Duplicate account numbers are rejected.
 - Invalid account details are rejected.
-- Admin can search accounts by name (case-insensitive).
+- Admin/Cashier can search accounts by name (case-insensitive).
 - Empty account search requests return Bad Request.
-- Cashier cannot search accounts.
-- Admin can retrieve paginated account transaction history.
+- Admin/Cashier can retrieve paginated account transaction history.
 - Invalid pagination parameters return Bad Request.
-- Cashier cannot access account transaction history.
 
 ### 5.2 Deposits and Payments
 

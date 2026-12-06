@@ -152,3 +152,26 @@ DepositLedger/
 - Entity Framework Core manages persistence using SQLite in-memory storage.
 - JWT authentication and role-based authorization protect API operations.
 - Tenant-aware data access helps isolate each organization's accounts and transactions.
+
+## Key Technical Decisions
+
+### 1. JWT vs. Opaque Tokens
+- Chose JWT access tokens for stateless authentication and API authorization.
+- Tokens contain user identity, tenant ID, and role claims.
+- Refresh tokens are generated separately, stored securely as hashes, and rotated during renewal.
+- This avoids requiring a database lookup for every access-token validation.
+
+### 2. Tenant Isolation
+- Each user and account belongs to a specific tenant.
+- Tenant identity is obtained from the authenticated user's claims.
+- Tenant-aware database queries restrict access to records belonging to the current tenant.
+- Services validate tenant ownership before performing account and transaction operations.
+- This prevents users from accessing another organization's data through API requests.
+
+### 3. Concurrency Handling
+- Implemented optimistic concurrency using a version token on each account.
+- Account versions are checked during updates to detect conflicting changes.
+- Database concurrency exceptions are handled and returned as HTTP 409 Conflict.
+- Deposits and payments use idempotency keys to prevent duplicate processing during retries.
+- Transfers use database transactions to ensure debit and credit operations succeed or fail together.
+- Integration tests cover concurrent payments and simultaneous transfers.

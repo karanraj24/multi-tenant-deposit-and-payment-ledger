@@ -153,6 +153,10 @@ DepositLedger/
 - JWT authentication and role-based authorization protect API operations.
 - Tenant-aware data access helps isolate each organization's accounts and transactions.
 
+## API References and Functionality of all APIs
+
+Detailed API documentation, including available endpoints, authentication requirements, request headers, and JSON request examples, is available in [API Reference](API_REFERENCE.md).
+
 ## Key Technical Decisions
 
 ### 1. JWT vs. Opaque Tokens

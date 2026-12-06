@@ -175,3 +175,10 @@ DepositLedger/
 - Deposits and payments use idempotency keys to prevent duplicate processing during retries.
 - Transfers use database transactions to ensure debit and credit operations succeed or fail together.
 - Integration tests cover concurrent payments and simultaneous transfers.
+
+### 4. Database Choice
+- Chose EF Core with SQLite in-memory storage.
+- Used a named shared in-memory database with `Cache=Shared` and a persistent open connection to keep the database available while the application runs.
+- SQLite executes real SQL statements, making database behaviour and SQL injection risks more representative than EF Core InMemory.
+- EF Core LINQ queries and parameterized operations are used for database access.
+- Before production deployment, SQL injection testing should also be performed against the intended production database engine.

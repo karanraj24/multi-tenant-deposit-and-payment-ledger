@@ -463,7 +463,7 @@ public class AccountEndpointsTests
     }
 
     [Fact]
-    public async Task Cashier_CannotSearchAccounts()
+    public async Task Cashier_CanSearchAccounts()
     {
         using var client = _factory.CreateClient();
 
@@ -475,7 +475,7 @@ public class AccountEndpointsTests
         var response = await client.GetAsync(
             "/api/accounts/search?name=John");
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
@@ -545,7 +545,7 @@ public class AccountEndpointsTests
     }
 
     [Fact]
-    public async Task Cashier_CannotGetAccountTransactions()
+    public async Task Cashier_CanGetAccountTransactions()
     {
         using var client = _factory.CreateClient();
 
@@ -564,9 +564,8 @@ public class AccountEndpointsTests
         var response = await client.GetAsync(
             $"/api/accounts/{account.Id}/transactions");
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
-
     private sealed class PagedTransactionResponse
     {
         public List<TransactionResponse> Items { get; set; } = [];

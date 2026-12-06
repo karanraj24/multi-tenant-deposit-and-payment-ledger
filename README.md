@@ -263,3 +263,7 @@ With more time, I would focus on:
 ## Automated Tests Added In The Project
 
 For details about the automated test suites, test scenarios, and execution commands, see [Test Documentation](TESTS.md).
+
+## AI Assistance
+
+AI-assisted development is documented in [AI_USAGE.md](AI_USAGE.md), including tasks, corrections, and verification performed throughout the project.
